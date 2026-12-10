@@ -1,0 +1,199 @@
+// Herring gulls: flapping and gliding. Flocks wheel over the cliffs, village and lighthouse, and a few are
+// staged to cut close across the lens at moments in the flight.
+import * as THREE from 'three/webgpu';
+import { wgslFn, attribute, varying, positionWorld, uniform } from 'three/tsl';
+import { U } from '../core/uniforms.js';
+import { rng } from '../core/math.js';
+import { SEA_SHIFT } from '../film/script.js';
+import { cameraAt, placeCamera } from '../film/camera.js';
+import { bottleLib } from '../reveal/shape.js';
+import { skyLib } from '../sky/lib.js';
+
+function gullGeometry() {
+  const pos = [], flap = [], color = [], index = [];
+  const white = [0.86, 0.87, 0.86], grey = [0.42, 0.46, 0.5], black = [0.025, 0.025, 0.028], beak = [0.85, 0.5, 0.05];
+  const v = (p, f, c) => {
+    pos.push(...p);
+    flap.push(f);
+    color.push(...c);
+    return pos.length / 3 - 1;
+  };
+  // body: a spindle along +x
+  const rings = [[-0.34, 0.012], [-0.22, 0.05], [-0.05, 0.085], [0.12, 0.08], [0.22, 0.05], [0.27, 0.062], [0.33, 0.036], [0.4, 0.006]];
+  const sides = 8;
+  const ids = rings.map(([x, r], k) => Array.from({ length: sides }, (_, i) => {
+    const a = (i / sides) * Math.PI * 2;
+    return v([x, Math.sin(a) * r + (k > 4 ? 0.025 : 0), Math.cos(a) * r], 0, k === 7 ? beak : white);
+  }));
+  for (let k = 0; k < rings.length - 1; k++) {
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      index.push(ids[k][i], ids[k + 1][i], ids[k + 1][j], ids[k][i], ids[k + 1][j], ids[k][j]);
+    }
+  }
+  // wings: [span, leading x, trailing x, colour]
+  const wing = [[0.05, 0.15, -0.1, white], [0.2, 0.19, -0.08, grey], [0.36, 0.17, -0.07, grey], [0.52, 0.09, -0.085, grey], [0.64, 0.02, -0.11, grey], [0.7, -0.03, -0.125, black], [0.8, -0.16, -0.19, black]];
+  for (const side of [-1, 1]) {
+    const strip = wing.map(([s, lead, trail, c]) => {
+      const f = side * (s / 0.8);
+      return [v([lead, 0.02, side * s], f, c), v([(lead + trail) / 2, 0.034, side * s], f, c), v([trail, 0.018, side * s], f, c === black ? black : white)];
+    });
+    for (let i = 0; i < strip.length - 1; i++) {
+      for (let k = 0; k < 2; k++) {
+        const a = strip[i][k], b = strip[i + 1][k], c = strip[i + 1][k + 1], d = strip[i][k + 1];
+        index.push(a, b, c, a, c, d);
+      }
+    }
+  }
+  // tail fan
+  const t0 = v([-0.28, 0.01, 0], 0, white), t1 = v([-0.5, 0.0, 0.1], 0, white), t2 = v([-0.53, 0.0, 0], 0, white), t3 = v([-0.5, 0.0, -0.1], 0, white);
+  index.push(t0, t1, t2, t0, t2, t3);
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('flap', new THREE.Float32BufferAttribute(flap, 1));
+  g.setAttribute('tint', new THREE.Float32BufferAttribute(color, 3));
+  g.setIndex(index);
+  return g;
+}
+
+const gullVertex = wgslFn(/* wgsl */`
+fn gullVertex(p: vec3f, flap: f32, at: vec4f, rot: vec4f, time: f32) -> vec3f {
+  // at.w = wing phase; long glides between bursts of flapping
+  let beat = time * 9.0 + at.w;
+  let glide = smoothstep(0.45, 0.8, sin(time * 0.9 + at.w * 2.3) * 0.5 + 0.5);
+  let amp = mix(0.78, 0.07, glide);
+  let a1 = sin(beat) * amp + 0.12;
+  let a2 = a1 + sin(beat - 1.1) * amp * 0.75 - 0.2;
+  var q = p;
+  let s = abs(p.z);
+  if (abs(flap) > 0.001) {
+    let inner = min(s, 0.36);
+    let outer = max(s - 0.36, 0.0);
+    q.y = p.y + sin(a1) * inner + sin(a2) * outer;
+    q.z = sign(p.z) * (cos(a1) * inner + cos(a2) * outer);
+  }
+  q.y -= sin(beat) * amp * 0.03;
+  // quaternion rotate, then place
+  let t = 2.0 * cross(rot.xyz, q);
+  q = q + rot.w * t + cross(rot.xyz, t);
+  return q * 1.05 + at.xyz;
+}
+`);
+
+const gullShade = wgslFn(/* wgsl */`
+fn gullShade(wp: vec3f, tint: vec3f, cam: vec3f, sun: vec3f, sunCol: vec3f, zen: vec3f, hor: vec3f, glow: vec3f,
+             fog: f32, skyAmb: vec3f, gndAmb: vec3f, clip: f32) -> vec4f {
+  var n = normalize(cross(dpdx(wp), dpdy(wp)));
+  let toEye = cam - wp;
+  let dist = length(toEye);
+  let V = toEye / dist;
+  if (dot(n, V) < 0.0) { n = -n; }
+  if (bottleOutside(wp, clip)) { discard; }
+  let lit = max(dot(n, sun), 0.0);
+  let through = max(dot(-n, sun), 0.0) * 0.35;
+  let amb = mix(gndAmb * 1.3, skyAmb, n.y * 0.5 + 0.5);
+  var col = tint * (sunCol * (lit * 0.75 + through + 0.12) + amb * 0.9);
+  col = aerial(col, cam, wp, sun, zen, hor, glow, fog);
+  return vec4f(col, 2.0 + log(max(dist, 1.0)));
+}
+`, [bottleLib, skyLib]);
+
+/** Staged passes: time, offset from the lens (right, up, ahead), velocity in the camera's frame. */
+export const PASSES = [
+  // out on the shallows (none close in the first second: the opening frame stays clean)
+  [0.9, -5, 2.8, 14, 2.5, 0.2, 2], [1.15, 7, 3.5, 22, -6, 0, 1],
+  [1.9, -2.6, 0.6, 7, 5, 1.2, 2], [3.0, 5, 3, 18, -3, -0.5, 4], [5.0, -4, 4, 20, 4, 0.8, 3],
+  // across the face of the waterfall
+  [10.2, 6, 3, 22, -6, 0.5, 3], [12.1, -5, 4, 18, 5, 0.6, 2], [12.6, 8, 7, 28, -5, -0.5, 4], [14.7, -3, 1.2, 10, 4, 1.5, 3],
+  // flushed off the ledges on the way to the cave
+  [19.4, 4, 2, 12, -4, 2.5, 6], [19.8, -1, 4, 18, -2, 3, 8], [20.2, 7, 1, 22, -5, 3, 5], [20.6, 2, 5, 15, -3, 1.5, 9], [21.0, -5, 2, 19, 2, 2, 7],
+  // rising out of the lagoon ahead of us
+  [29.9, 3, 1, 14, -1.5, 3.5, 7], [30.3, -4, 0, 17, -1, 4, 6], [30.8, 5, 2, 22, -3, 3, 5], [36.9, -3, 1, 11, 2.5, 3, 4], [38.8, 3.5, 2.5, 13, -2, 4, 6],
+  // grass tops and the lighthouse
+  [42.1, 2.5, -1.5, 9, 3, 2.5, 5], [44.4, -3.5, 1, 10, 6, 0, 2], [46.3, 6, 2.5, 16, -5, 0.5, 0],
+  // roofs and quay
+  [49.6, -5, -2, 15, 3, 0, 5], [52.2, 4, 1.5, 11, -4.5, -0.5, 3], [55.6, -2.2, 1.3, 8, 4, 0.7, 4], [58.1, 4, 2.4, 14, -4, 0.8, 3],
+  // skimming alongside over the golden swell
+  ...[[26.4, 3, 1.2, 10, -3, 0.5, 8], [30.4, -4.5, -0.4, 13, 0.5, 0, 15], [31.1, -6.5, 0.2, 18, 0.8, 0.1, 15.5], [31.7, -3.5, -0.8, 22, 0.3, 0, 14], [37.9, 4, 2, 12, -3.5, 0.8, 6]]
+    .map(([t, ...rest]) => [t + SEA_SHIFT, ...rest]),
+];
+
+// circling flocks: [centre x, y, z, radius, count]
+const FLOCKS = [
+  [255, 34, 135, 40, 14], [170, 55, 60, 45, 16], [128, 38, 62, 18, 9], [48, 40, -40, 17, 8], [-18, 62, 108, 24, 9],
+  [-205, 36, -60, 55, 14], [-250, 14, 10, 26, 7], [-520, 18, 150, 60, 10],
+];
+
+export function buildGulls() {
+  const r = rng(77);
+  const birds = [];
+
+  const probe = new THREE.PerspectiveCamera();
+  for (const [t, right, up, ahead, vr, vu, va] of PASSES) {
+    placeCamera(probe, cameraAt(t));
+    const ex = new THREE.Vector3(1, 0, 0).applyQuaternion(probe.quaternion);
+    const ey = new THREE.Vector3(0, 1, 0);
+    const ez = new THREE.Vector3(0, 0, -1).applyQuaternion(probe.quaternion);
+    const at = probe.position.clone().addScaledVector(ex, right).addScaledVector(ey, up).addScaledVector(ez, ahead);
+    const vel = new THREE.Vector3().addScaledVector(ex, vr).addScaledVector(ey, vu).addScaledVector(ez, va);
+    birds.push({ phase: r() * 20, path: (time, out) => out.copy(at).addScaledVector(vel, time - t), window: [t - 2.5, t + 2.5] });
+  }
+  for (const [cx, cy, cz, radius, count] of FLOCKS) {
+    for (let i = 0; i < count; i++) {
+      const rr = radius * (0.35 + r() * 0.75);
+      const speed = ((7 + r() * 5) / rr) * (r() < 0.8 ? 1 : -1);
+      const a0 = r() * Math.PI * 2, h = cy + (r() - 0.5) * 16, wob = r() * 9;
+      const ox = (r() - 0.5) * radius * 0.7, oz = (r() - 0.5) * radius * 0.7;
+      birds.push({
+        phase: r() * 20,
+        path: (time, out) => {
+          const a = a0 + time * speed;
+          return out.set(cx + ox + Math.cos(a) * rr, h + Math.sin(time * 0.7 + wob) * 3, cz + oz + Math.sin(a) * rr * 0.8);
+        },
+      });
+    }
+  }
+
+  const g = gullGeometry();
+  const at = new THREE.InstancedBufferAttribute(new Float32Array(birds.length * 4), 4);
+  const rot = new THREE.InstancedBufferAttribute(new Float32Array(birds.length * 4), 4);
+  at.setUsage(THREE.DynamicDrawUsage);
+  rot.setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('aAt', at);
+  g.setAttribute('aRot', rot);
+  g.instanceCount = birds.length;
+
+  const m = new THREE.NodeMaterial();
+  m.side = THREE.DoubleSide;
+  m.positionNode = gullVertex({ p: attribute('position', 'vec3'), flap: attribute('flap', 'float'), at: attribute('aAt', 'vec4'), rot: attribute('aRot', 'vec4'), time: U.time });
+  m.fragmentNode = gullShade({
+    wp: positionWorld, tint: varying(attribute('tint', 'vec3'), 'vTint'), cam: U.camPos, sun: U.sunDir, sunCol: U.sunColor,
+    zen: U.zenith, hor: U.horizon, glow: U.glow, fog: U.fog, skyAmb: U.skyAmb, gndAmb: U.gndAmb, clip: U.clip,
+  });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false;
+
+  const p = new THREE.Vector3(), p2 = new THREE.Vector3(), fwd = new THREE.Vector3();
+  const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), side = new THREE.Vector3(), up = new THREE.Vector3();
+  const update = (time) => {
+    birds.forEach((b, i) => {
+      const hidden = b.window && (time < b.window[0] || time > b.window[1]);
+      b.path(time, p);
+      b.path(time + 0.1, p2);
+      fwd.subVectors(p2, p).normalize();
+      side.crossVectors(fwd, up.set(0, 1, 0)).normalize();
+      up.crossVectors(side, fwd);
+      // bank into the turn
+      b.path(time + 0.6, p2);
+      const turn = p2.sub(p).normalize().dot(side);
+      mat.makeBasis(fwd, up, side);
+      q.setFromRotationMatrix(mat);
+      q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.clamp(turn * 1.4, -0.7, 0.7)));
+      at.setXYZW(i, p.x, hidden ? -500 : p.y, p.z, b.phase);
+      rot.setXYZW(i, q.x, q.y, q.z, q.w);
+    });
+    at.needsUpdate = true;
+    rot.needsUpdate = true;
+  };
+  return { mesh, update };
+}

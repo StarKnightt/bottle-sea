@@ -1,0 +1,20 @@
+node_modules/
+dist/
+refs/
+refs-target/
+candidates/
+.world-check/
+.shots/
+.record/
+*.log
+
+# working notes, kept on this machine
+PROGRESS.md
+TARGET.md
+RENDER-READY.md
+GO.txt
+*.ps1
+refs-plan.json
+
+# the full-quality master of the film is far over GitHub's file limit
+media/*-master.mp4

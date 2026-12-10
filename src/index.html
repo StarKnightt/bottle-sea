@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>bottle sea</title>
+<meta name="description" content="A drone flight over a real-looking sea that turns out to be in a bottle on a windowsill. All of it drawn and heard in code.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+<style>
+  html, body { margin: 0; height: 100%; background: #0e2530; overflow: hidden; }
+  body { font: 500 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #poster, #fallback video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #poster { transition: opacity .8s; pointer-events: none; }
+  #poster.gone { opacity: 0; }
+  [hidden] { display: none !important; }
+
+  .screen { position: fixed; inset: 0; pointer-events: none; }
+  .screen button, .screen a { pointer-events: auto; }
+  button { font: inherit; color: #fff; background: rgba(12, 30, 38, .46); border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; min-height: 44px; padding: 0 20px; cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background .2s, transform .15s; white-space: nowrap; }
+  button:hover { background: rgba(12, 30, 38, .7); }
+  button:active { transform: scale(.97); }
+  button:focus-visible { outline: 2px solid #e9b96b; outline-offset: 3px; }
+  button.primary { background: #fff; color: #10242c; border-color: #fff; font-weight: 600; }
+  button.primary:hover { background: #fff3dd; }
+  button.round { width: 44px; padding: 0; display: grid; place-items: center; flex: none; }
+  button svg { width: 18px; height: 18px; fill: currentColor; }
+  .shade { text-shadow: 0 1px 12px rgba(0, 20, 30, .65), 0 1px 2px rgba(0, 20, 30, .5); }
+
+  #loading { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: max(9vh, env(safe-area-inset-bottom)); }
+  #loading .bar { width: min(240px, 60vw); height: 2px; background: rgba(255, 255, 255, .3); border-radius: 2px; overflow: hidden; }
+  #loading .bar i { display: block; height: 100%; width: 100%; background: #fff; transform: scaleX(0); transform-origin: left; transition: transform .25s; }
+  #loading p { margin: 12px 0 0; letter-spacing: .04em; }
+
+  #start { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; padding: 0 20px max(7vh, calc(env(safe-area-inset-bottom) + 20px)); background: linear-gradient(transparent 55%, rgba(4, 24, 34, .5)); }
+  h1 { margin: 0; font: italic 400 clamp(40px, 7vw, 76px)/1 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: -.01em; }
+  #start p { margin: 10px 0 22px; font-size: 15px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  #play { font-size: 16px; padding: 0 30px; min-height: 52px; display: flex; align-items: center; gap: 10px; }
+
+  #film { display: flex; align-items: flex-end; padding: 0 16px max(14px, env(safe-area-inset-bottom)); transition: opacity .5s; }
+  #film.idle { opacity: 0; }
+  #film.idle button { pointer-events: none; }
+  #film .row { width: 100%; flex-wrap: nowrap; }
+  #track { flex: 1; height: 44px; display: flex; align-items: center; cursor: pointer; pointer-events: auto; }
+  #track div { width: 100%; height: 3px; background: rgba(255, 255, 255, .3); border-radius: 3px; overflow: hidden; box-shadow: 0 0 8px rgba(0, 0, 0, .25); }
+  #track i { display: block; height: 100%; background: #fff; transform-origin: left; }
+  #clock { font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; }
+
+  #free { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 12px; padding: 0 16px max(18px, calc(env(safe-area-inset-bottom) + 8px)); }
+  #hint { margin: 0; text-align: center; transition: opacity .6s; max-width: 620px; }
+  #hint.gone { opacity: 0; }
+  #lift { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 176px); display: none; flex-direction: column; gap: 10px; }
+  @media (orientation: landscape) { #lift { bottom: calc(env(safe-area-inset-bottom) + 86px); } }
+  #lift button { width: 52px; min-height: 52px; padding: 0; touch-action: none; }
+  @media (pointer: coarse) { #lift.on { display: flex; } }
+
+  #fallback { position: fixed; inset: 0; background: #0e2530; }
+  #fallback video { object-fit: contain; }
+  #fallback p { position: fixed; left: 16px; right: 16px; top: 12px; text-align: center; margin: 0; }
+  #fallback a { color: #e9b96b; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<img id="poster" src="./ui/poster.jpg" alt="">
+
+<div id="loading" class="screen shade">
+  <div class="bar"><i></i></div>
+  <p role="status">raising the cliffs</p>
+</div>
+
+<div id="start" class="screen shade" hidden>
+  <h1>bottle sea</h1>
+  <p>one drone flight, 89 seconds, no cuts. turn your sound on.</p>
+  <div class="row">
+    <button id="play" class="primary"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.500z"/></svg>play</button>
+    <button id="skip">fly it yourself</button>
+  </div>
+</div>
+
+<div id="film" class="screen shade" hidden>
+  <div class="row">
+    <button id="pause" class="round" aria-label="pause"></button>
+    <div id="track" aria-label="seek"><div><i></i></div></div>
+    <span id="clock">0:00</span>
+    <button class="round mute" aria-label="sound"></button>
+    <button id="tofree">fly</button>
+  </div>
+</div>
+
+<div id="free" class="screen shade" hidden>
+  <p id="hint"></p>
+  <div class="row">
+    <button id="pull" class="primary">pull back to the windowsill</button>
+    <button id="again">watch the film</button>
+    <button class="round mute" aria-label="sound"></button>
+  </div>
+  <div id="lift">
+    <button id="up" aria-label="climb">▲</button>
+    <button id="down" aria-label="descend">▼</button>
+  </div>
+</div>
+
+<div id="fallback" hidden>
+  <video controls playsinline loop preload="none"></video>
+  <p class="shade">this browser has no WebGPU, so here is the recording. For the live version use a recent Chrome, Edge or Safari.</p>
+</div>
+
+<script type="module" src="./main.js"></script>
+<!-- star-toast: asks once, after 2 minutes of play, for a GitHub star -->
+<script>
+(function () {
+  var REPO = "https://github.com/StarKnightt/bottle-sea";
+  var KEY = "starToast:bottle-sea";
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.get("hud") === "0" || q.has("record") || q.has("nostar")) return;
+    if (localStorage.getItem(KEY)) return;
+  } catch (e) {}
+  var waitStart = Date.now();
+  function ready() {
+    return !document.pointerLockElement && !document.fullscreenElement && document.visibilityState === "visible";
+  }
+  function show() {
+    try { localStorage.setItem(KEY, "1"); } catch (e) {}
+    var el = document.createElement("div");
+    el.setAttribute("role", "status");
+    el.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647;display:flex;align-items:center;gap:10px;" +
+      "padding:10px 12px 10px 14px;border-radius:12px;background:rgba(20,20,24,.82);color:#fff;" +
+      "font:500 13px/1.3 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25);" +
+      "backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transform:translateY(10px);transition:opacity .4s,transform .4s;";
+    var txt = document.createElement("span");
+    txt.textContent = "enjoying it? a ⭐ on github helps a lot";
+    var a = document.createElement("a");
+    a.href = REPO; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = "star";
+    a.style.cssText = "color:#111;background:#ffd84d;padding:4px 10px;border-radius:8px;text-decoration:none;font-weight:600;";
+    var x = document.createElement("button");
+    x.setAttribute("aria-label", "close");
+    x.textContent = "×";
+    x.style.cssText = "background:none;border:0;color:#bbb;font-size:18px;line-height:1;cursor:pointer;padding:0 2px;min-height:0;";
+    function hide() { el.style.opacity = "0"; el.style.transform = "translateY(10px)"; setTimeout(function () { el.remove(); }, 450); }
+    x.onclick = hide; a.onclick = function () { setTimeout(hide, 300); };
+    el.appendChild(txt); el.appendChild(a); el.appendChild(x);
+    document.body.appendChild(el);
+    requestAnimationFrame(function () { el.style.opacity = "1"; el.style.transform = "none"; });
+    setTimeout(hide, 15000);
+  }
+  var t = setInterval(function () {
+    if (Date.now() - waitStart < 120000) return;
+    if (!ready()) return;
+    clearInterval(t); show();
+  }, 3000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "bottle-sea",
+  "private": true,
+  "version": "1.0.0",
+  "description": "A drone flight over a sea that turns out to be inside a bottle. three.js, WebGPU, everything made in code.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node tools/publish-build.mjs",
+    "video": "node tools/record.mjs",
+    "check": "node tools/check.mjs",
+    "ui": "node tools/ui-check.mjs",
+    "perf": "node tools/shot.mjs --t 2,12,19,25,31,44,52,56,70,79,86 --name bench --size 1920x1080 --bench"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2",
+    "vite": "^8.4.2",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
