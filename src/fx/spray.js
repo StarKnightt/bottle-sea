@@ -9,6 +9,7 @@ import { SEA_SHIFT } from '../film/script.js';
 import { column } from '../world/island.js';
 import { FALLS } from '../world/places.js';
 import { fallsPath, fallsHalfWidth } from './falls.js';
+import { homeBoat } from '../world/boats.js';
 import { bottleLib } from '../reveal/shape.js';
 import { skyLib } from '../sky/lib.js';
 
@@ -179,6 +180,19 @@ export function buildSpray(noise2D) {
       [-515 + 0.969 * run + 0.247 * side + (r() - 0.5), 2.1 + r() * 1.1 - Math.abs(side) * 0.05, 133 - 0.247 * run + 0.969 * side + (r() - 0.5)],
       [2.5 + r() * 5, 1.2 + r() * r() * 5.5, -1 + r() * 1.6 - 0.9],
       [at, 1000, 0.6 + r() * 0.9, 0.08 + r() * r() * 0.55],
+    );
+  }
+
+  // the bow wave of the boat coming home, thrown out to both sides
+  for (let i = 0; i < Math.round(900 * config.spray); i++) {
+    const at = 69 + r() * 9;
+    const b = homeBoat(at), fx = Math.cos(b.heading), fz = -Math.sin(b.heading);
+    const side = r() < 0.5 ? -1 : 1, along = 4.3 - r() * r() * 4;
+    const out = (0.5 + (4.4 - along) * 0.34) * side;
+    add(
+      [b.x + fx * along - fz * out + (r() - 0.5) * 0.4, 0.1 + r() * 0.4, b.z + fz * along + fx * out + (r() - 0.5) * 0.4],
+      [fx * (3 + r() * 2) - fz * side * (0.8 + r() * 2.6), 0.8 + r() * r() * 3.4, fz * (3 + r() * 2) + fx * side * (0.8 + r() * 2.6)],
+      [at, 1000, 0.45 + r() * 0.6, 0.07 + r() * r() * 0.42],
     );
   }
 

@@ -5,6 +5,7 @@ import { wgslFn, attribute, varying, positionWorld, uniform } from 'three/tsl';
 import { U } from '../core/uniforms.js';
 import { rng } from '../core/math.js';
 import { SEA_SHIFT } from '../film/script.js';
+import { homeBoat } from '../world/boats.js';
 import { cameraAt, placeCamera } from '../film/camera.js';
 import { bottleLib } from '../reveal/shape.js';
 import { skyLib } from '../sky/lib.js';
@@ -110,12 +111,16 @@ export const PASSES = [
   // rising out of the lagoon ahead of us
   [29.9, 3, 1, 14, -1.5, 3.5, 7], [30.3, -4, 0, 17, -1, 4, 6], [30.8, 5, 2, 22, -3, 3, 5], [36.9, -3, 1, 11, 2.5, 3, 4], [38.8, 3.5, 2.5, 13, -2, 4, 6],
   // grass tops and the lighthouse
-  [42.1, 2.5, -1.5, 9, 3, 2.5, 5], [44.4, -3.5, 1, 10, 6, 0, 2], [46.3, 6, 2.5, 16, -5, 0.5, 0],
+  [42.1, 2.5, -1.5, 9, 3, 2.5, 5], [44.4, -10, 6.5, 34, 7, 0.3, 6], [46.3, 6, 2.5, 16, -5, 0.5, 0],
   // roofs and quay
-  [49.6, -5, -2, 15, 3, 0, 5], [52.2, 4, 1.5, 11, -4.5, -0.5, 3], [55.6, -2.2, 1.3, 8, 4, 0.7, 4], [58.1, 4, 2.4, 14, -4, 0.8, 3],
+  [49.6, -5, -2, 15, 3, 0, 5], [52.2, 9, 5.5, 30, -4.5, -0.3, 5], [55.6, -6, 3.5, 22, 4, 0.7, 5], [58.1, 4, 2.4, 14, -4, 0.8, 3],
   // skimming alongside over the golden swell
   ...[[26.4, 3, 1.2, 10, -3, 0.5, 8], [30.4, -4.5, -0.4, 13, 0.5, 0, 15], [31.1, -6.5, 0.2, 18, 0.8, 0.1, 15.5], [31.7, -3.5, -0.8, 22, 0.3, 0, 14], [37.9, 4, 2, 12, -3.5, 0.8, 6]]
     .map(([t, ...rest]) => [t + SEA_SHIFT, ...rest]),
+  // a raft of them takes off in front of us as we come out of the wave
+  [71.35, -5.5, -0.6, 12, -1.5, 2.2, 6], [71.5, 6.5, -1.0, 14, 1.2, 2.4, 7], [71.65, -9, -0.2, 18, 1.0, 2.0, 8],
+  [71.8, 4.5, -2.2, 17, 2.6, 2.2, 10], [72.05, 10, -0.4, 22, -1.0, 2.2, 7], [72.2, -7, -1.6, 20, -0.8, 2.4, 11],
+  [72.55, 11, 0.6, 20, -3.0, 1.0, 4], [73.0, -12, 2.0, 22, 3.0, 0.4, 2],
 ];
 
 // circling flocks: [centre x, y, z, radius, count]
@@ -154,6 +159,20 @@ export function buildGulls() {
     }
   }
 
+  // the ones that follow the boat home, hoping
+  for (let i = 0; i < 14; i++) {
+    const a0 = r() * Math.PI * 2, speed = 0.9 + r() * 1.1, rr = 2 + r() * 5, h = 4 + r() * 9, back = 3 + r() * 16, off = (r() - 0.5) * 7;
+    birds.push({
+      phase: r() * 20,
+      boat: true,
+      path: (time, out) => {
+        const b = homeBoat(time), fx = Math.cos(b.heading), fz = -Math.sin(b.heading);
+        const a = a0 + time * speed;
+        return out.set(b.x - fx * back - fz * off + Math.cos(a) * rr, h + Math.sin(time * 1.3 + a0) * 1.2, b.z - fz * back + fx * off + Math.sin(a) * rr);
+      },
+    });
+  }
+
   const g = gullGeometry();
   const at = new THREE.InstancedBufferAttribute(new Float32Array(birds.length * 4), 4);
   const rot = new THREE.InstancedBufferAttribute(new Float32Array(birds.length * 4), 4);
@@ -175,9 +194,10 @@ export function buildGulls() {
 
   const p = new THREE.Vector3(), p2 = new THREE.Vector3(), fwd = new THREE.Vector3();
   const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), side = new THREE.Vector3(), up = new THREE.Vector3();
-  const update = (time) => {
+  const update = (filmTime, boatTime = filmTime) => {
     birds.forEach((b, i) => {
-      const hidden = b.window && (time < b.window[0] || time > b.window[1]);
+      const time = b.boat ? boatTime : filmTime;
+      const hidden = (b.window && (time < b.window[0] || time > b.window[1])) || (b.boat && time < 62);
       b.path(time, p);
       b.path(time + 0.1, p2);
       fwd.subVectors(p2, p).normalize();

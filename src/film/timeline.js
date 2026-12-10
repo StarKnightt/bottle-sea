@@ -4,7 +4,7 @@ import { seaClock, PULL_START } from './script.js';
 
 /** Motion blur length in 60 fps frames: long and smeared on the fast low runs, short where we want to look. */
 export function shutterAt(t) {
-  if (t >= PULL_START) return track([[38, 1.35], [41, 0.9], [45, 0.4]], seaClock(t));
+  if (t >= PULL_START) return track([[40, 1.35], [42, 0.9], [45.5, 0.4]], seaClock(t));
   return track([[0, 1.35], [9, 1.2], [11, 0.8], [15, 0.8], [18, 1.35], [22, 1.15], [28, 1.0], [32, 0.8], [38, 1.0], [42, 1.2], [45, 1.0], [50, 0.9], [55, 1.0], [57, 0.75], [61, 1.1], [64, 1.35]], t);
 }
 

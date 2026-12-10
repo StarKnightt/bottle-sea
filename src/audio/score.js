@@ -14,7 +14,7 @@ const CHURCH = new THREE.Vector3(-204, 30, -96);
 const HARBOUR = [-215, -45];
 const WAVE = 35.75 + SEA_SHIFT;
 // seconds after the film starts at which we pass out through the glass, and the clock starts to be heard
-const GLASS = PULL_START + 2.9;
+const GLASS = PULL_START + 2.6;
 
 /** What surrounds a listener at `pos` moving at `speed` m/s. */
 export function listen(pos, speed, t) {
@@ -73,7 +73,7 @@ function schedule(s) {
 
   // gulls: the ones that cross the lens cry as they come
   for (const [t, side] of PASSES) {
-    if (t < PULL_START && rand() < 0.72) s.gull(Math.max(0.05, t - 0.35), 0.055 + rand() * 0.05, clamp(side / 6, -0.8, 0.8), 0.9 + rand() * 0.25);
+    if (t < PULL_START + 1.2 && rand() < 0.72) s.gull(Math.max(0.05, t - 0.35), 0.055 + rand() * 0.05, clamp(side / 6, -0.8, 0.8), 0.9 + rand() * 0.25);
   }
   // and more calling further off
   for (let t = 0.2; t < PULL_START - 1; t += 0.9 + rand() * 2.1) {
@@ -103,6 +103,10 @@ function schedule(s) {
     s.bell(t, 0.012 + h.near * 0.06, h.pan * 0.7);
   }
   s.engine(56.3, 4.2, 0.2, -0.35);
+  // gulls going up off the water, and the boat coming home through them
+  for (const [t, loud, pan] of [[71.2, 0.07, -0.3], [71.45, 0.09, 0.4], [71.9, 0.06, -0.6], [72.3, 0.08, 0.2], [73.1, 0.04, 0.6]]) s.gull(t, loud, pan, 0.9 + rand() * 0.3);
+  s.engine(71.1, 3.4, 0.24, 0.45);
+  s.whoosh(72.6, 0.22, 0.55, 1.1, 800);
 
   // out through the glass, into the room
   s.ting(GLASS, 0.035);

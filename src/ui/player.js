@@ -4,7 +4,7 @@ import { FreeFlight } from './free.js';
 import { cameraAt, pullFrom, PULL_START, PULL_END } from '../film/camera.js';
 import { lightingAt, freeLighting, blendLighting } from '../film/light.js';
 import { revealFrom, revealAt } from '../film/timeline.js';
-import { FILM_LENGTH } from '../film/script.js';
+import { FILM_LENGTH, SETTLE } from '../film/script.js';
 import { renderSoundtrack, liveEars } from '../audio/score.js';
 import { clamp, lerp, smoothstep } from '../core/math.js';
 
@@ -94,7 +94,7 @@ export function runPlayer({ ui, canvas, camera, draw, renderFilm }) {
     }
     out = atWindow || (mode === 'film' && t >= PULL_START) ? 1 : 0;
     outTarget = atWindow ? 1 : 0;
-    drift = atWindow ? FILM_LENGTH - PULL_END : 0;
+    drift = atWindow ? FILM_LENGTH - SETTLE : 0;
     mode = 'free';
     flight.enabled = true;
     flight.moved = false;

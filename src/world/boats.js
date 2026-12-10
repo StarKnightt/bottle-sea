@@ -124,6 +124,12 @@ function sailboat() {
   return m.build();
 }
 
+/** A fishing boat running home past us as we come out of the wave: where it is, and where it points. */
+export function homeBoat(t) {
+  const vx = 4.7, vz = -3.3, d = t - 72;
+  return { x: -573 + vx * d, z: 138.5 + vz * d, heading: Math.atan2(-vz, vx) };
+}
+
 // [x, z, heading, paint, stripe, length]
 const MOORED = [
   [-152, -33, 0.15, [0.82, 0.8, 0.74], [0.55, 0.05, 0.03], 8.2],
@@ -154,15 +160,19 @@ export function buildBoats(material) {
     x: -250 - 0.95 * 4.6 * (t - 57), z: 21 + 0.31 * 4.6 * (t - 57), heading: Math.atan2(-0.31, -0.95), calm: 0.4, phase: 0.4,
   }));
   add(sailboat(), (t) => ({ x: -516 + 0.35 * 2.4 * (t - SEA_SHIFT - 33), z: 99 - 0.94 * 2.4 * (t - SEA_SHIFT - 33), heading: Math.atan2(0.94, 0.35), calm: 1, phase: 2.2, heel: 0.16 }));
+  const home = add(fishingBoat(rand, [0.05, 0.2, 0.38], [0.86, 0.82, 0.68], 9.2), (t) => ({ ...homeBoat(t), calm: 0.75, phase: 3.1 }));
 
   const wake = new THREE.Vector4();
   return {
     meshes: boats.map((b) => b.mesh),
     runner,
     wake,
-    update(t, runnerTime = t) {
+    update(t, runnerTime = t, homeTime = t) {
+      // the boat that left the harbour is far astern by the time the one coming home appears
+      const homing = homeTime > 62;
+      home.visible = homing;
       for (const b of boats) {
-        const s = b.motion(b.mesh === runner ? runnerTime : t);
+        const s = b.motion(b.mesh === runner ? runnerTime : b.mesh === home ? homeTime : t);
         const bob = Math.sin(t * 1.5 + s.phase) * 0.16 + Math.sin(t * 2.3 + s.phase * 2) * 0.07;
         b.mesh.position.set(s.x, bob * s.calm * 1.6, s.z);
         b.mesh.rotation.set(
@@ -172,7 +182,7 @@ export function buildBoats(material) {
           'YXZ',
         );
         b.mesh.updateMatrixWorld();
-        if (b.mesh === runner) wake.set(s.x - Math.cos(s.heading) * 4, s.z + Math.sin(s.heading) * 4, Math.cos(s.heading), -Math.sin(s.heading));
+        if (b.mesh === (homing ? home : runner)) wake.set(s.x - Math.cos(s.heading) * 4, s.z + Math.sin(s.heading) * 4, Math.cos(s.heading), -Math.sin(s.heading));
       }
     },
   };

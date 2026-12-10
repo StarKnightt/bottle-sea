@@ -9,7 +9,7 @@ export const SHOTS = {
   village: 55.0,
   waves: 66.2,
   crest: 70.2,
-  bottle: 87.5,
+  bottle: 82,
   // spray, gulls and drops on the lens: the one to watch at quarter speed
   motion: 4.25,
 };

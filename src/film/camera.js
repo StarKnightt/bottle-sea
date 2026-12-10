@@ -2,7 +2,7 @@
 // never stops; at the end a single exponential pull-back leaves the bottle and settles on the windowsill.
 import * as THREE from 'three/webgpu';
 import { spline, smoothstep, smoother, clamp, lerp, noise2 } from '../core/math.js';
-import { SEA_SHIFT, PULL_START, PULL_END, seaClock } from './script.js';
+import { SEA_SHIFT, PULL_START, PULL_END, SETTLE } from './script.js';
 
 export { PULL_START, PULL_END };
 
@@ -70,22 +70,37 @@ function flight(t) {
 
 const FINAL = { target: new THREE.Vector3(112, 48, 0), dist: 2090, yaw: 0.11, pitch: 0.205, fov: 33 };
 
-/** Camera pose at film time t. `aspect` widens the end framing on tall screens. */
-export function cameraAt(t, aspect = 16 / 9) {
-  if (t < PULL_START) {
-    const p = flight(t);
-    // the small restlessness of a real drone
-    p.pos.x += (noise2(t * 1.7, 3.1) - 0.5) * 0.45;
-    p.pos.y += (noise2(t * 2.1, 9.4) - 0.5) * 0.35;
-    p.pos.z += (noise2(t * 1.5, 17.8) - 0.5) * 0.45;
-    p.roll += (noise2(t * 1.1, 31.0) - 0.5) * 2.6;
-    return fit(p, aspect);
-  }
-  const x = clamp((t - PULL_START) / (PULL_END - PULL_START));
-  return pullFrom(flight(PULL_START), x, Math.max(0, t - PULL_END), aspect);
+// the small restlessness of a real drone
+function restless(p, t) {
+  p.pos.x += (noise2(t * 1.7, 3.1) - 0.5) * 0.45;
+  p.pos.y += (noise2(t * 2.1, 9.4) - 0.5) * 0.35;
+  p.pos.z += (noise2(t * 1.5, 17.8) - 0.5) * 0.45;
+  p.roll += (noise2(t * 1.1, 31.0) - 0.5) * 2.6;
+  return p;
 }
 
-/** The pull-back out of the bottle from pose `a`: x 0..1 along the move, `drift` seconds spent hanging at the end. */
+// how long the drone's own momentum takes to hand over to the pull-back
+const HANDOVER = 2.4;
+
+/** Camera pose at film time t. `aspect` widens the end framing on tall screens. */
+export function cameraAt(t, aspect = 16 / 9) {
+  if (t < PULL_START) return fit(restless(flight(t), t), aspect);
+  const x = clamp((t - PULL_START) / (PULL_END - PULL_START));
+  const out = pullFrom(flight(PULL_START), x, Math.max(0, t - SETTLE), aspect);
+  const w = smoothstep(0, 1, (t - PULL_START) / HANDOVER);
+  if (w < 1) {
+    // still flying forward as the move takes hold, so there is never a moment where the camera hangs
+    const f = fit(restless(flight(t), t), aspect);
+    out.pos.lerpVectors(f.pos, out.pos, w);
+    out.pos.y += 11 * Math.sin(Math.PI * w) ** 2;
+    out.look.lerpVectors(f.look, out.look, w);
+    out.roll = lerp(f.roll, out.roll, w);
+    out.fov = lerp(f.fov, out.fov, w);
+  }
+  return out;
+}
+
+/** The pull-back out of the bottle from pose `a`: x 0..1 along the move, `drift` seconds since it arrived. */
 export function pullFrom(a, x, drift = 0, aspect = 16 / 9) {
   const u = smoother(x);
   const off = tmp.copy(a.pos).sub(a.look);
@@ -98,11 +113,13 @@ export function pullFrom(a, x, drift = 0, aspect = 16 / 9) {
   const final = FINAL.dist * (narrow ? Math.min(1.5, (1.6 / aspect) ** 0.4) : 1);
   const finalFov = narrow ? Math.max(FINAL.fov, (Math.atan(1120 / final / aspect) * 360) / Math.PI) : FINAL.fov;
   // distance grows exponentially so the speed feels constant to the eye
-  const dist = d0 * Math.pow(final / d0, smoothstep(0, 1, Math.pow(x, 0.9))) * (1 + drift * 0.012);
+  // once there, a slow push back in toward the bottle and a slight swing round it, so the room never freezes
+  const push = (narrow ? 0.03 : 0.115) * (1 - Math.exp(-(drift * drift) / 11));
+  const dist = d0 * Math.pow(final / d0, smoothstep(0, 1, Math.pow(x, 0.9))) * (1 - push);
   const yawU = smoother(clamp(x * 1.12));
   let dyaw = FINAL.yaw - yaw0;
   dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
-  const yaw = yaw0 + dyaw * yawU + drift * 0.006;
+  const yaw = yaw0 + dyaw * yawU - drift * 0.011;
   // rise high over the coast mid-way, then settle toward the level of the sill
   const pitch = lerp(pitch0, FINAL.pitch, u) + Math.sin(Math.PI * clamp(x * 1.05)) * 0.34;
   const look = a.look.clone().lerp(FINAL.target, smoother(clamp(x * 1.55)));

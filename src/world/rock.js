@@ -72,11 +72,11 @@ fn rockShade(wp: vec3f, nrm: vec3f, ao: f32, vis: f32, cam: vec3f,
   // soil, grass and scrub on the flats
   let flat = smoothstep(0.55, 0.82, n0.y + (fine.r - 0.5) * 0.35) * smoothstep(4.5, 9.0, wp.y);
   let patchy = textureSampleLevel(nz, sr, wp.xz * 0.013, 0.0).r + (fine.a - 0.5) * 0.4;
-  var plant = mix(vec3f(0.31, 0.235, 0.085), vec3f(0.095, 0.125, 0.028), smoothstep(0.44, 0.56, patchy));
-  plant = mix(plant, vec3f(0.032, 0.058, 0.014), smoothstep(0.58, 0.68, patchy + (fine.b - 0.3) * 0.18));
-  plant = mix(plant, vec3f(0.52, 0.4, 0.22), smoothstep(0.66, 0.76, big.a) * 0.8);
+  var plant = mix(vec3f(0.2, 0.19, 0.055), vec3f(0.07, 0.11, 0.024), smoothstep(0.4, 0.52, patchy));
+  plant = mix(plant, vec3f(0.022, 0.044, 0.01), smoothstep(0.52, 0.62, patchy + (fine.b - 0.3) * 0.18));
+  plant = mix(plant, vec3f(0.44, 0.34, 0.17), smoothstep(0.7, 0.8, big.a) * 0.65);
   plant *= 0.62 + 0.76 * fine.a;
-  col = mix(col, plant, flat * (1.0 - smoothstep(0.66, 0.8, big.g) * 0.7));
+  col = mix(col, plant, flat * (1.0 - smoothstep(0.7, 0.82, big.g) * 0.7));
   // in the village: trodden earth, gravel and weedy yards
   let town = smoothstep(-360.0, -318.0, wp.x) * (1.0 - smoothstep(-96.0, -66.0, wp.x)) * smoothstep(-175.0, -135.0, wp.z) * (1.0 - smoothstep(20.0, 40.0, wp.z));
   if (town > 0.001) {

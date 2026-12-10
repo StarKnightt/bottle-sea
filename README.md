@@ -4,8 +4,8 @@ A drone flight over a turquoise sea, in a browser tab, built in three.js on WebG
 fast at a wall of limestone cliffs, past a waterfall with a rainbow in its spray, through a sea cave
 into a hidden lagoon, round a lighthouse, over the roofs of a fishing village and out across a golden
 evening swell. Then it pulls back, and the whole sea turns out to be inside a glass bottle on a
-windowsill. One take, 89 seconds, no cuts. The water, rock, village, boats, birds, clouds, glass,
-room and sound are all made in code. There are no image textures, 3D models or audio recordings
+windowsill. One take, 83 seconds, no cuts. The water, rock, forest, village, boats, birds, clouds,
+glass, room and sound are all made in code. There are no image textures, 3D models or audio recordings
 behind any of it.
 
 ![Low over the water at a sea arch, drops on the lens](media/01-arch.jpg)
@@ -25,7 +25,7 @@ Nothing in it is composited and nothing is retouched.*
 
 **Fly it: https://starknightt.github.io/bottle-sea/**
 
-**Watch it: [the film, 89 seconds, 1080p60, with sound](https://starknightt.github.io/bottle-sea/media/bottle-sea-film.mp4)**
+**Watch it: [the film, 83 seconds, 1080p60, with sound](https://starknightt.github.io/bottle-sea/media/bottle-sea-film.mp4)**
 
 Press play to watch the film in real time with its sound. When it ends you are left at the
 windowsill: dive back in and fly the drone yourself, and pull out to the room again whenever you
@@ -66,10 +66,12 @@ pushed. The build fails if the page references an external script or stylesheet.
 | 0:08 | The waterfall, pouring straight off the cliff into the sea, with mist and a rainbow |
 | 0:19 | Into a sea cave, light coming down through holes in the roof |
 | 0:29 | Out into a hidden lagoon: white sand, a skiff at anchor, sunbeams. Then up over the rim |
-| 0:42 | Across the grass tops and a whip round the lighthouse |
+| 0:42 | Across the forest tops and a whip round the lighthouse |
 | 0:50 | Down over terracotta roofs and along the quay, as the light turns gold |
 | 1:00 | Skimming a long swell toward the low sun, and straight through the crest of one wave |
-| 1:15 | Up and back. The sky bends, an edge of glass appears, and the room is there around it |
+| 1:11 | A raft of gulls lifts off the water, and a fishing boat comes past with birds behind it |
+| 1:12 | Up and back. The sky bends, an edge of glass appears, and the room is there around it |
+| 1:20 | The bottle on the windowsill |
 
 ![The hidden lagoon](media/03-lagoon.jpg)
 
@@ -102,18 +104,21 @@ descend.
 
 ## What is in it
 
-- **About 6,500 lines of JavaScript and WGSL** across 49 files in `src/`.
+- **About 8,700 lines of JavaScript and WGSL** across 50 files in `src/`.
 - **One island that fits in a bottle:** layered limestone cliffs, a sea arch and stacks, a 59 m
   waterfall, a tunnel cave, a fallen cavern with a lagoon in it, a headland and a harbour cove.
 - **The sea:** a simulated wind sea with a long swell, turquoise over sand and deep blue off the
   shelf, foam where it breaks, light through the crests and a path of glitter to the sun.
+- **A forest:** 7,600 evergreen crowns over the tops and slopes, in darker and brighter groves, with
+  scrub on the ledges.
 - **The village:** houses that are never quite alike, with sagging tiled roofs, peeling plaster,
   shutters left ajar, laundry, nets, market stalls, café tables, people, a church tower, a stone quay
   and wooden boats.
-- **Living things:** gulls that flock and a few that cut across the lens, umbrella pines, cypresses,
+- **Living things:** gulls that flock and a few that cut across the view, umbrella pines, cypresses,
   wind-bent grass, ivy in the lagoon.
-- **The room:** a bottle with thick green-tinted glass, a cork and twine, on a worn sill by a window,
-  with a clock and dust in the light.
+- **The room:** a bottle of thick green-edged glass with a cork and twine, on a worn oak sill by a
+  deep painted window with a linen curtain, a walnut wall clock that keeps time, a garden and the sea
+  out of focus outside, and dust turning in the sunlight.
 
 ## How it works
 
@@ -132,6 +137,12 @@ sizes, so no repeat shows. The surface is a fan of rings under the drone. Colour
 of the seabed below each pixel, with absorption, sand and caustics. Foam is remembered where the
 surface folded and fades over a few seconds.
 
+### The forest
+
+Each tree crown is a handful of overlapping cards of leaves, painted in code, with the inner ones
+shaded darker so it reads as a solid mass. The island is cut into 70 m patches that swap to a lighter
+version away from the camera, and each crown casts a simple rounded shadow.
+
 ### Falls, cave light and the rainbow
 
 The waterfall is a stream and a few overlapping veils, with the pattern laid out in seconds since
@@ -144,11 +155,12 @@ the geometry puts it, about 42 degrees from the point opposite the sun.
 
 ### Sky and light
 
-Cumulus clouds are ray-marched once at load into two sky domes, afternoon and sunset, which the film
-blends between (the evening one is lit from underneath), so they cost nothing per frame and the water
-reflects exactly what is overhead. Sun, sky, haze and exposure are one keyed track from clear
-afternoon through sunset to the morning in the room. The frame gets motion blur, bloom, ACES tone mapping, 4x MSAA and a little lens fringing and
-grain.
+Clouds are ray-marched once at load into two sky domes which the film blends between: fair-weather
+cumulus for the afternoon, and for the evening high cirrus drawn out by the wind over a thin broken
+layer lit from underneath. So they cost nothing per frame, and the water reflects exactly what is
+overhead. Sun, sky, haze and exposure are one keyed track from clear afternoon through sunset to the
+morning in the room. The frame gets motion blur, bloom, ACES tone mapping, 4x MSAA and a little lens
+fringing and grain.
 
 ### The scale flip
 
@@ -157,6 +169,11 @@ rays that miss see the room, rays that hit see the same sea that was just flown 
 glass. The pull-back starts with the bottle drawn sixteen times too big, around the camera and out of
 sight, and shrinks it to its true size while the camera retreats. That is what bends the horizon and
 brings an edge of glass into view.
+
+The room is traced in the same shader. The window recess, the folds of the curtain and the clock are
+real shapes, so they shift against each other as the camera moves, and the glass mirrors them. The
+bottle has a wall with a thickness: the green builds up where you look along it, and the inner face
+shows as a second line inside the outer one.
 
 ![The whole sea in a bottle on a windowsill](media/06-bottle.jpg)
 
@@ -170,22 +187,24 @@ code.
 ## Performance
 
 Headless Chromium at 1920×1080 on an RTX 4060, high tier, measured on 10 December 2026 with
-`pnpm perf`. Each figure is the average time for the GPU to finish a frame, over 60 frames starting
-at that point in the film. 60 fps allows 16.7 ms.
+`pnpm perf`. Each figure is the average time per frame over 60 frames starting at that point in the
+film, after a short warm-up, with two frames in flight as in a browser. 60 fps allows 16.7 ms.
 
 | Time | Moment | ms per frame |
 |---|---|---:|
-| 0:02 | Over the shallows | 11.9 |
-| 0:12 | The waterfall | 9.9 |
-| 0:19 | Toward the cave | 9.9 |
-| 0:25 | In the cave | 8.7 |
-| 0:31 | The lagoon | 9.3 |
-| 0:44 | The grass tops | 7.6 |
-| 0:52 | Over the village | 9.4 |
-| 0:56 | The harbour | 8.8 |
-| 1:10 | The golden swell | 7.3 |
-| 1:19 | The pull-back | 14.1 |
-| 1:26 | The windowsill | 10.5 |
+| 0:02 | Over the shallows | 8.4 |
+| 0:12 | The waterfall | 7.9 |
+| 0:19 | Toward the cave | 7.3 |
+| 0:25 | In the cave | 7.2 |
+| 0:31 | The lagoon | 7.0 |
+| 0:44 | The forest tops | 5.8 |
+| 0:52 | Over the village | 7.2 |
+| 0:56 | The harbour | 6.6 |
+| 1:10 | The golden swell | 4.6 |
+| 1:13 | Rising off the sea | 6.2 |
+| 1:17 | Out through the glass | 12.3 |
+| 1:19 | The whole bottle | 9.5 |
+| 1:22 | The windowsill | 9.4 |
 
 If frames run long, the page lowers its render resolution, down to 55%, and raises it again when
 there is room. The phone tier was checked in an emulated phone viewport on the same desktop GPU,
@@ -195,26 +214,25 @@ there is room. The phone tier was checked in an emulated phone viewport on the s
 
 It was compared shot by shot with real photographs. These are the differences that are left:
 
-- Vegetation is thin up close. Cliff-top scrub and trees read as small clumps, where a real coast is
-  far denser.
 - The air is flatter than in great drone footage. There is haze, mist at the falls and sunbeams, but
   no layers of cloud or sea fog between near and far.
+- The forest reads as a canopy from the air. Right up close the trees are visibly flat cards of
+  leaves.
 - In the cave and lagoon, rock in the middle distance can look smooth and stretched.
 - The waterfall is a few flat veils. Its ribbons and clumps convince from the front, less so from
   close in at a side angle.
 - The village holds up from the drone's height. Up close the people are simple figures and the houses
-  share a small set of shapes.
-- Clouds are baked once at load, so they never drift or change shape, and from some angles their
-  edges look flat.
-- The room is spare: a sill, a window, a curtain and a clock. The glass has fewer reflections than a
-  real bottle.
+  share a small set of shapes. The gulls are simple too, and it shows when one passes close.
+- Clouds are baked once at load, so they never drift or change shape.
+- In the bottle, the rock seen from the side below the waterline is soft and smeared if you look
+  closely.
 
 ## The film
 
 `pnpm video` renders `media/bottle-sea-film.mp4` frame by frame from the page itself, with no screen
 recording. Each frame is drawn at 3840×2160 as the average of four instants while the shutter is
 open, scaled to 1920×1080 and encoded at 60 fps with NVENC. The soundtrack is rendered offline by the
-same code that plays live. It takes about half an hour on a 4060, and works in 10-second segments, so
+same code that plays live. It takes about 25 minutes on a 4060, and works in 10-second segments, so
 a run that is cut off carries on where it stopped.
 
 ## Tools
@@ -226,7 +244,7 @@ but an NVIDIA GPU. They were written for Windows. Install their browser once wit
 | Command | What it does |
 |---|---|
 | `pnpm check` | Screenshots from fixed moments, measured and set beside reference photos, in `.world-check/`. The photos are not in the repository |
-| `pnpm perf` | Frame times at eleven points in the film |
+| `pnpm perf` | Frame times at thirteen points in the film |
 | `pnpm ui` | Walks the page at desktop and phone sizes and fails on any error |
 | `pnpm video` | Renders the film. Needs ffmpeg with NVENC on the PATH |
 | `node tools/shot.mjs --t 11,55` | Quick screenshots at any film time |
@@ -309,6 +327,15 @@ https://creativecommons.org/licenses/):
 | [Lake-Melissani](https://commons.wikimedia.org/wiki/File:Lake-Melissani.JPG) | No machine-readable author provided. Christos Vittoratos assumed | Public domain |
 | [LakeMelisani 03](https://commons.wikimedia.org/wiki/File:LakeMelisani_03.JPG) | BozhenaTelepko | CC BY-SA 4.0 |
 | [En-Vau calanque 10](https://commons.wikimedia.org/wiki/File:En-Vau_calanque_10.jpg) | kallerna | CC BY-SA 4.0 |
+| [Vintage railway station clock](https://commons.wikimedia.org/wiki/File:Vintage_railway_station_clock.jpg) | © 2009 K. Krallis (SV1XV) | CC BY-SA 3.0 |
+| [The new year represents opportunity... a scene looking out a window (4235202025)](https://commons.wikimedia.org/wiki/File:2010-01-01-_The_new_year_represents_opportunity._Make_a_photo_of_a_scene_looking_out_a_window._-ds47_(4235202025).jpg) | cogdogblog | CC BY 2.0 |
+| [Vase, Schoolroom, Glessner House](https://commons.wikimedia.org/wiki/File:Vase,_Schoolroom,_Glessner_House,_Prairie_Avenue_and_18th_Street,_Near_South_Side,_Chicago,_IL_-_54202907475.jpg) | w_lemay | CC BY-SA 2.0 |
+| [DSC 9004 Sunset glow spilling over the ocean...](https://commons.wikimedia.org/wiki/File:DSC_9004_Sunset_glow_spilling_over_the_ocean_as_the_sun_dips_behind_the_horizon_beside_a_seaside_deck.jpg) | PattayaPatrol | CC BY-SA 4.0 |
+| [2021-10-24 Cirrus clouds near sunset](https://commons.wikimedia.org/wiki/File:2021-10-24_18_31_04_Cirrus_clouds_near_sunset_viewed_from_the_Franklin_Farm_section_of_Oak_Hill,_Fairfax_County,_Virginia.jpg) | Famartin | CC BY-SA 4.0 |
+| [2021-10-22 Cirrus clouds near sunset](https://commons.wikimedia.org/wiki/File:2021-10-22_18_30_13_Cirrus_clouds_near_sunset_viewed_from_the_Franklin_Farm_section_of_Oak_Hill,_Fairfax_County,_Virginia.jpg) | Famartin | CC BY-SA 4.0 |
+| [Starr 040301-0095 aerial photograph of Maui](https://commons.wikimedia.org/wiki/File:Starr_040301-0095_aerial_photograph_of_Maui.jpg) | Forest & Kim Starr | CC BY 3.0 |
+| [Aleppo Pines forest, Pinet, Hérault](https://commons.wikimedia.org/wiki/File:Aleppo_Pines_forest,_Pinet,_H%C3%A9rault.jpg) | Christian Ferrer | CC BY-SA 3.0 |
+| [Aleppo Pine and the sandspit, Sète](https://commons.wikimedia.org/wiki/File:Aleppo_Pine_and_the_sandspit,_S%C3%A8te.jpg) | Christian Ferrer | CC BY-SA 3.0 |
 
 ## Licence
 

@@ -47,8 +47,9 @@ export class SunShadow {
     return caster;
   }
 
-  update(sunDir, force = false) {
-    if (!force && !this.dirty && this.last.angleTo(sunDir) < 0.0045) return;
+  /** `step` is how far the sun may move, in radians, before it is worth drawing again. */
+  update(sunDir, step = 0.0045) {
+    if (!this.dirty && this.last.angleTo(sunDir) < step) return;
     this.dirty = false;
     this.last.copy(sunDir);
     const cam = this.camera;

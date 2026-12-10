@@ -154,15 +154,21 @@ async function main() {
       renderFilm(t, opts);
       await gpuDone();
     },
-    /** Average GPU-complete frame time over a stretch of the film, in ms. */
+    /** Average frame time over a stretch of the film, in ms, with two frames in flight as a browser runs it. */
     async bench(from = 0, frames = 60) {
-      renderFilm(from);
-      await gpuDone();
+      const flight = [];
+      const run = async (n) => {
+        for (let i = 0; i < n; i++) {
+          renderFilm(from + (i % 60) / 60);
+          flight.push(gpuDone());
+          if (flight.length > 2) await flight.shift();
+        }
+        await Promise.all(flight.splice(0));
+      };
+      // settle first: shader compiles and the clocks coming up are not frame time
+      await run(30);
       const start = performance.now();
-      for (let i = 0; i < frames; i++) {
-        renderFilm(from + i / 60);
-        await gpuDone();
-      }
+      await run(frames);
       return (performance.now() - start) / frames;
     },
     /** The film's soundtrack as WAV bytes. */
@@ -196,6 +202,12 @@ async function main() {
   };
 
   if (ui) {
+    // shaders compile the first time they are drawn: draw each part of the film once while the loading screen is
+    // still up, so nothing stutters when it first comes into view (the bottle above all)
+    for (const t of [17, 55, 66, 76, 82]) {
+      renderFilm(t, { shutter: 0 });
+      await gpuDone();
+    }
     requestAnimationFrame(watchRate);
     runPlayer({ ui, canvas, camera, draw, renderFilm });
   } else {

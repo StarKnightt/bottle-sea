@@ -10,6 +10,7 @@ import { skyLib, shadowLib } from '../sky/lib.js';
 import { bottleLib } from '../reveal/shape.js';
 import { column, groundHeight, villageWeight } from './island.js';
 import { cameraAt } from '../film/camera.js';
+import { FALLS } from './places.js';
 
 function leafTexture(seed, { count, length, width, colors, spread = 1 }) {
   const size = 256;
@@ -60,7 +61,7 @@ function grassTexture(seed, flowers) {
   c.width = c.height = size;
   const g = c.getContext('2d');
   const r = rng(seed);
-  const blades = flowers ? [[82, 100, 46], [112, 112, 62]] : [[158, 128, 80], [110, 104, 60], [74, 90, 42], [182, 154, 104], [90, 102, 50]];
+  const blades = flowers ? [[82, 100, 46], [112, 112, 62]] : [[142, 132, 70], [96, 108, 48], [68, 92, 38], [168, 152, 94], [84, 108, 44]];
   for (let i = 0; i < (flowers ? 90 : 190); i++) {
     const x = 128 + (r() - 0.5) * 170 * (0.4 + r() * 0.6), w = 1.6 + r() * 2.6;
     const tall = (flowers ? 60 : 90) + r() * (flowers ? 90 : 160);
@@ -307,7 +308,9 @@ export function buildVegetation(shadow, blocked = () => false, geometries = []) 
   const bushes = [
     // thickets, then the odd shrub clinging to a ledge on the cliff face
     ...sow(r, flats, Math.round(5600 * config.bushes), { accept: (x, y, z) => open(x, z) && fbm2(x * 0.045, z * 0.045, 3) > 0.49, scale: [0.5, 2.0], sink: 0.22, near: 0.45 }),
-    ...sow(r, ledges, Math.round(2100 * config.bushes), { accept: (x, y, z, up) => open(x, z) && up < 0.74 && fbm2(x * 0.08 + y * 0.05, z * 0.08, 3) > 0.52, scale: [0.35, 1.15], sink: 0.4, near: 0.6 }),
+    ...sow(r, ledges, Math.round(3600 * config.bushes), { accept: (x, y, z, up) => open(x, z) && up < 0.74 && fbm2(x * 0.08 + y * 0.05, z * 0.08, 3) > 0.49, scale: [0.35, 1.25], sink: 0.4, near: 0.6 }),
+    // thick green either side of the falls, where the spray keeps everything growing
+    ...sow(r, ledges, Math.round(700 * config.bushes), { accept: (x, y, z) => Math.abs(x - FALLS.x) > 6.5 && Math.abs(x - FALLS.x) < 26 && z > 6 && z < 70, scale: [0.5, 1.7], sink: 0.35, near: 0 }),
     ...sow(r, flats, Math.round(500 * config.bushes), { accept: (x, y, z) => !blocked(x, z) && villageWeight(x, z) >= 0.45, scale: [0.45, 1.1], sink: 0.2, near: 0.3 }),
   ];
   const tufts = sow(r, flats, Math.round(34000 * config.bushes), {
