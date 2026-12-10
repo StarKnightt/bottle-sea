@@ -25,14 +25,16 @@ Nothing in it is composited and nothing is retouched.*
 
 **Fly it: https://starknightt.github.io/bottle-sea/**
 
+**Watch it: [the film, 89 seconds, 1080p60, with sound](https://starknightt.github.io/bottle-sea/media/bottle-sea-film.mp4)**
+
 Press play to watch the film in real time with its sound. When it ends you are left at the
 windowsill: dive back in and fly the drone yourself, and pull out to the room again whenever you
 like.
 
 **Read the brief it was built from: [PROMPT.md](PROMPT.md).**
 
-It needs WebGPU, so use a current Chrome, Edge or Safari. It was built and measured on an RTX 4060.
-A loading screen stays up while the island is raised and the shaders compile, about 6 to 8 seconds
+It needs WebGPU, so use a current Chrome or Edge. It was built and tested in Chromium on an RTX
+4060; Safari and other graphics cards have not been tried. A loading screen stays up while the island is raised and the shaders compile, about 6 to 8 seconds
 on that card from a local copy. Phones get a lighter quality tier. A browser without WebGPU is shown
 the recording instead.
 
@@ -134,18 +136,18 @@ surface folded and fades over a few seconds.
 
 The waterfall is a stream and a few overlapping veils, with the pattern laid out in seconds since
 leaving the lip, so it stretches as it speeds up. All the veils share the same gaps, so it parts into
-ribbons with wet rock showing between, and the wind pulls mist off its side. A half-resolution pass marches the air: sunbeams
-that read the shadow map, mist at the foot of the falls, and a rainbow where the geometry puts it,
-about 42 degrees from the point opposite the sun.
+ribbons with wet rock showing between, and the wind pulls mist off its side. A half-resolution pass
+marches the air: sunbeams that read the shadow map, mist at the foot of the falls, and a rainbow where
+the geometry puts it, about 42 degrees from the point opposite the sun.
 
 ![Skimming the swell toward the low sun](media/05-sunset.jpg)
 
 ### Sky and light
 
 Cumulus clouds are ray-marched once at load into two sky domes, afternoon and sunset, which the film
-blends between (the evening one is lit from underneath), so they cost nothing per frame and the water reflects exactly what is overhead. Sun,
-sky, haze and exposure are one keyed track from clear afternoon through sunset to the morning in the
-room. The frame gets motion blur, bloom, ACES tone mapping, 4x MSAA and a little lens fringing and
+blends between (the evening one is lit from underneath), so they cost nothing per frame and the water
+reflects exactly what is overhead. Sun, sky, haze and exposure are one keyed track from clear
+afternoon through sunset to the morning in the room. The frame gets motion blur, bloom, ACES tone mapping, 4x MSAA and a little lens fringing and
 grain.
 
 ### The scale flip
@@ -173,17 +175,17 @@ at that point in the film. 60 fps allows 16.7 ms.
 
 | Time | Moment | ms per frame |
 |---|---|---:|
-| 0:02 | Over the shallows | 11.8 |
-| 0:12 | The waterfall | 9.7 |
-| 0:19 | Toward the cave | 9.6 |
-| 0:25 | In the cave | 8.6 |
+| 0:02 | Over the shallows | 11.9 |
+| 0:12 | The waterfall | 9.9 |
+| 0:19 | Toward the cave | 9.9 |
+| 0:25 | In the cave | 8.7 |
 | 0:31 | The lagoon | 9.3 |
-| 0:44 | The grass tops | 8.0 |
-| 0:52 | Over the village | 9.2 |
-| 0:56 | The harbour | 8.3 |
-| 1:10 | The golden swell | 6.9 |
-| 1:19 | The pull-back | 13.6 |
-| 1:26 | The windowsill | 11.4 |
+| 0:44 | The grass tops | 7.6 |
+| 0:52 | Over the village | 9.4 |
+| 0:56 | The harbour | 8.8 |
+| 1:10 | The golden swell | 7.3 |
+| 1:19 | The pull-back | 14.1 |
+| 1:26 | The windowsill | 10.5 |
 
 If frames run long, the page lowers its render resolution, down to 55%, and raises it again when
 there is room. The phone tier was checked in an emulated phone viewport on the same desktop GPU,
