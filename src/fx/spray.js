@@ -63,21 +63,25 @@ fn sprayFragment(corner: vec3f, info: vec4f, seed: f32, radius: f32, cam: vec3f,
   let n3 = textureSample(nz, s, r * 1.3 + vec2f(sd * 5.1, sd * 2.2)).a;
   let age = info.w;
   let d = length(q) * 2.0;
-  var a = 1.0 - smoothstep(0.2, 1.0, d + (n1 - 0.5) * 1.5 + (n2 - 0.5) * 0.7);
-  // breaks up into separate drops as it falls
-  let drops = smoothstep(0.52 + age * 0.12, 0.72 + age * 0.1, n2 * 0.55 + n3 * 0.6);
-  a *= mix(0.75 + 0.5 * n3, drops * 1.7, smoothstep(0.08, 0.65, age));
-  a *= smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.55, 1.0, age));
   let toEye = cam - info.xyz;
   let dist = length(toEye);
-  // up close they are thinner, or a fast pass smears them into hard blocks
-  a *= smoothstep(1.2, 5.0, dist) * mix(0.55, 1.0, smoothstep(7.0, 22.0, dist));
+  // up close a puff has to be thin soft mist. With the crisp torn edge it has further off it reads as a white
+  // cut-out, and a fast pass smears that into hard blocks.
+  let near = 1.0 - smoothstep(10.0, 44.0, dist);
+  var a = 1.0 - smoothstep(0.2 - near * 0.2, 1.0, d + (n1 - 0.5) * mix(1.5, 0.8, near) + (n2 - 0.5) * mix(0.7, 0.35, near));
+  // breaks up into separate drops as it falls
+  let torn = 0.52 + age * 0.12;
+  let drops = smoothstep(torn - near * 0.2, torn + 0.2 + near * 0.25, n2 * 0.55 + n3 * 0.6);
+  a *= mix(0.75 + 0.5 * n3, drops * mix(1.7, 1.15, near), smoothstep(0.08, 0.65, age));
+  a *= smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.55, 1.0, age));
+  let V = toEye / dist;
+  let back = pow(max(dot(-V, sun), 0.0), 3.0);
+  // (spray with the sun behind it is what lights up the wave crest, so that stays)
+  a *= smoothstep(1.5, 8.0, dist) * mix(1.0, mix(0.38, 1.0, back), near);
   // thins out toward the water instead of being cut off by it
   let size = radius * (0.4 + 1.25 * sqrt(age));
   a *= smoothstep(0.0, 0.25 + size * 0.45, info.y + q.y * size);
   if (bottleOutside(info.xyz, clip)) { a = 0.0; }
-  let V = toEye / dist;
-  let back = pow(max(dot(-V, sun), 0.0), 3.0);
   // brighter on top, shaded underneath, glowing when the sun is behind it
   let top = clamp(0.62 + q.y * 0.75 + (n1 - 0.5) * 0.6, 0.15, 1.15);
   var col = vec3f(0.93, 0.95, 0.96) * (sunCol * (0.2 * top + back * 0.55) + skyAmb * (0.45 + 0.4 * top));

@@ -26,16 +26,16 @@ export function dropTexture() {
       }
     }
   };
-  // a few big ones toward the edges, many fine beads
-  for (let i = 0; i < 16; i++) {
-    const side = r() < 0.5 ? r() * 0.32 : 0.68 + r() * 0.32;
-    const x = side * w, y = r() * h, size = 12 + r() * r() * 30;
-    drop(x, y, size, size * (1 + r() * 0.35), 0.75 + r() * 0.25);
-    if (r() < 0.55) for (let k = 1; k < 7; k++) drop(x + (r() - 0.5) * 4, y - size - k * size * 0.42, size * (0.34 - k * 0.032), size * 0.4, 0.55);
+  // a few larger ones toward the edges, many fine beads
+  for (let i = 0; i < 11; i++) {
+    const side = r() < 0.5 ? r() * 0.28 : 0.72 + r() * 0.28;
+    const x = side * w, y = r() * h, size = 8 + r() * r() * 15;
+    drop(x, y, size, size * (1 + r() * 0.35), 0.7 + r() * 0.2);
+    if (r() < 0.55) for (let k = 1; k < 7; k++) drop(x + (r() - 0.5) * 4, y - size - k * size * 0.42, size * (0.34 - k * 0.032), size * 0.4, 0.45);
   }
-  for (let i = 0; i < 150; i++) {
-    const size = 1.8 + r() * r() * 8;
-    drop(r() * w, r() * h, size, size * (0.9 + r() * 0.4), 0.55 + r() * 0.45);
+  for (let i = 0; i < 130; i++) {
+    const size = 1.4 + r() * r() * 5.5;
+    drop(r() * w, r() * h, size, size * (0.9 + r() * 0.4), 0.45 + r() * 0.4);
   }
   const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.minFilter = t.magFilter = THREE.LinearFilter;

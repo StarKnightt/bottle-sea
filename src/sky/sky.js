@@ -10,7 +10,7 @@ import { lightingAt } from '../film/light.js';
 
 const cloudBake = wgslFn(/* wgsl */`
 fn cloudBake(p: vec2f, size: vec2f, sun: vec3f, sunCol: vec3f, ambTop: vec3f, ambBot: vec3f, haze: vec3f,
-             nz: texture_3d<f32>, s: sampler, steps: f32, cover: f32) -> vec4f {
+             nz: texture_3d<f32>, s: sampler, steps: f32, cover: f32, low: f32) -> vec4f {
   let uv = p / size;
   let az = (uv.x - 0.5) * 6.28318530718;
   let el = uv.y * uv.y * 1.57079632679;
@@ -35,7 +35,13 @@ fn cloudBake(p: vec2f, size: vec2f, sun: vec3f, sunCol: vec3f, ambTop: vec3f, am
     let pos = d * t;
     let alt = length(pos + vec3f(0.0, R, 0.0)) - R;
     let hf = clamp((alt - h0) / (h1 - h0), 0.0, 1.0);
-    let dens = cloudDensity(pos, hf, nz, s, cover);
+    var dens = cloudDensity(pos, hf, nz, s, cover);
+    var wisp = 0.5;
+    if (low > 0.5 && dens > 0.0) {
+      // evening cloud is torn into thicker and thinner parts, soft enough at the edges for light to come through
+      wisp = textureSampleLevel(nz, s, pos * vec3f(0.19, 0.3, 0.19) + vec3f(0.71, 0.13, 0.33), 0.0).r;
+      dens *= 0.08 + 0.85 * smoothstep(0.34, 0.68, wisp);
+    }
     if (dens > 0.001) {
       var od = 0.0;
       var step = 0.45;
@@ -49,7 +55,19 @@ fn cloudBake(p: vec2f, size: vec2f, sun: vec3f, sunCol: vec3f, ambTop: vec3f, am
         step *= 1.55;
       }
       let beer = max(exp(-od * 1.7), exp(-od * 0.35) * 0.38);
-      let light = sunCol * beer * phase * 0.34 + mix(ambBot, ambTop, smoothstep(0.0, 0.8, hf));
+      var light = sunCol * beer * phase * 0.34 + mix(ambBot, ambTop, smoothstep(0.0, 0.8, hf));
+      if (low > 0.5) {
+        // a sun on the horizon lights cloud from underneath: gold on the bellies toward it, rose further round,
+        // while the thick cores and the tops fall into violet shade. Thin edges near the sun burn bright.
+        let lumps = textureSampleLevel(nz, s, pos * 0.075 + vec3f(0.21, 0.63, 0.4), 0.0).r;
+        let belly = 1.0 - smoothstep(0.0, 0.42, hf + (lumps - 0.5) * 0.6);
+        let reach = exp(-od * 2.6);
+        let toward = smoothstep(-0.3, 0.95, mu);
+        let warm = mix(vec3f(1.05, 0.40, 0.42), vec3f(1.85, 0.84, 0.27), toward * toward);
+        let shade = mix(vec3f(0.17, 0.16, 0.30), vec3f(0.34, 0.19, 0.22), toward);
+        let k = clamp((reach * 1.25 + 0.08) * (0.25 + 0.75 * belly) * smoothstep(0.32, 0.68, lumps * 0.6 + wisp * 0.4) * 1.5, 0.0, 1.0);
+        light = mix(shade, warm, k) + sunCol * exp(-od * 3.0) * pow(max(mu, 0.0), 5.0) * 0.3;
+      }
       let stepT = exp(-dens * seg * 2.4);
       col += T * light * (1.0 - stepT);
       T *= stepT;
@@ -122,10 +140,11 @@ export class Sky {
     const r = this.renderer;
     const [w, h] = config.cloudSize;
     const noise = texture3D(this.noise3D);
-    const states = [[this.rtA, lightingAt(2), 0.5], [this.rtB, lightingAt(34), 0.5]];
+    // the second dome is lit by the sun as it stands over the swell, near the end of the flight
+    const states = [[this.rtA, lightingAt(2), 0.5, 0], [this.rtB, lightingAt(67), 0.52, 1]];
     const strips = 8;
     let done = 0;
-    for (const [rt, L, cover] of states) {
+    for (const [rt, L, cover, low] of states) {
       const g = L.golden;
       const node = cloudBake({
         p: screenCoordinate.xy,
@@ -139,6 +158,7 @@ export class Sky {
         s: sampler(noise),
         steps: config.cloudSteps,
         cover,
+        low: uniform(low),
       });
       const quad = makePass(node);
       const auto = r.autoClear;

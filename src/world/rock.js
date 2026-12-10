@@ -88,11 +88,13 @@ fn rockShade(wp: vec3f, nrm: vec3f, ao: f32, vis: f32, cam: vec3f,
   }
 
   // rock soaked and greened by the waterfall's spray
-  let fx0 = (wp.x - 149.0 + (big.r - 0.5) * 9.0) / 11.0;
+  let fx0 = (wp.x - 149.0 + (big.r - 0.5) * 9.0) / 11.5;
   let soaked = exp(-fx0 * fx0 * fx0 * fx0) * smoothstep(16.0, 24.0, wp.z) * (1.0 - smoothstep(60.0, 66.0, wp.y));
   if (soaked > 0.003) {
     let moss = mix(vec3f(0.012, 0.026, 0.005), vec3f(0.07, 0.1, 0.016), fine.a * fine.r * 1.7);
-    col = mix(col, col * vec3f(0.3, 0.28, 0.25), soaked);
+    // darkest straight behind the water, so the gaps between its ribbons read against it
+    let behind = exp(-pow(abs(wp.x - 149.0) / 6.5, 4.0));
+    col = mix(col, col * vec3f(0.3, 0.28, 0.25) * (1.0 - 0.42 * behind), soaked);
     let tuft = textureSampleLevel(n3, s3, wp * vec3f(0.23, 0.31, 0.23), 0.0).g;
     col = mix(col, moss, soaked * smoothstep(0.5, 0.66, big.g * 0.35 + fine.r * 0.4 + tuft * 0.35 + n0.y * 0.35) * 0.9);
   }

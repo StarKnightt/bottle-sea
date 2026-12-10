@@ -58,6 +58,27 @@ fn fallsShade(wp: vec3f, info: vec3f, cam: vec3f, sun: vec3f, sunCol: vec3f, sky
   let n1 = textureSample(nz, s, vec2f(across + warp * 0.12, flow * 0.34 + layer * 0.21)).r;
   let n2 = textureSample(nz, s, vec2f(across * 2.7 + warp * 0.2, flow * 0.95 + layer * 0.53)).a;
   let n3 = textureSample(nz, s, vec2f(across * 7.1, flow * 2.7 + layer * 0.11)).a;
+  // shared by every veil, so their gaps line up: lanes that part the water into ribbons, and packets of it
+  // that fall as clumps
+  let swing = textureSample(nz, s, vec2f(h * 0.019 - time * 0.07, 0.31)).g - 0.5;
+  let lanes = textureSample(nz, s, vec2f((wp.x + swing * 2.6) * 0.105, (tau - time) * 0.06 + 0.17)).r;
+  let packets = textureSample(nz, s, vec2f((wp.x + swing * 1.5) * 0.062 + 0.53, (tau - time) * 0.58)).r;
+  let drift = textureSample(nz, s, vec2f((wp.x - time * 2.3) * 0.034, (wp.y + time * 1.1) * 0.052));
+  let torn = textureSample(nz, s, vec2f((wp.x - time * 3.1) * 0.13, (wp.y + time * 2.0) * 0.17)).a;
+
+  var V = normalize(cam - wp);
+  if (layer > 4.5) {
+    // mist the wind pulls off the side of the fall: u runs from the water's edge outwards
+    let outward = u * 0.5 + 0.5;
+    var m = smoothstep(0.36, 0.78, drift.r + (torn - 0.5) * 0.3);
+    m *= smoothstep(0.0, 0.3, outward) * pow(1.0 - outward, 1.4) * smoothstep(9.0, 38.0, h) * (1.0 - smoothstep(52.0, 60.0, h));
+    m = clamp(m, 0.0, 0.55);
+    if (bottleOutside(wp, clip)) { m = 0.0; }
+    m *= smoothstep(4.0, 14.0, distance(cam, wp));
+    var mc = vec3f(0.92, 0.95, 0.98) * (sunCol * (0.2 + 0.25 * pow(max(dot(-V, sun), 0.0), 3.0)) + skyAmb * 0.7);
+    mc = aerial(mc, cam, wp, sun, zen, hor, glow, fog);
+    return vec4f(mc * m, m);
+  }
 
   // ragged edges, more torn the further it has fallen
   let tear = smoothstep(2.0, 34.0, h);
@@ -68,17 +89,25 @@ fn fallsShade(wp: vec3f, info: vec3f, cam: vec3f, sun: vec3f, sunCol: vec3f, sky
   var a = shape * (0.26 + 0.9 * rope);
   a *= mix(1.0, smoothstep(0.34, 0.64, n3) * 1.7, smoothstep(0.15, 0.85, abs(u)) * tear);
   a *= smoothstep(-0.5, 1.6, h) * 0.72 + 0.28 * smoothstep(1.0, 6.0, h);
+  let split = smoothstep(3.0, 17.0, h);
+  let gap = (1.0 - smoothstep(0.38, 0.49, lanes + (n2 - 0.5) * 0.16)) * split;
+  let clump = smoothstep(0.38, 0.64, packets);
+  a *= 1.0 - gap * 0.8;
+  a *= mix(1.0, 0.68 + 0.75 * clump, split * (1.0 - smoothstep(48.0, 58.0, h) * 0.6));
+  // the main body in the middle stays heavy
+  a *= 1.0 + 0.4 * (1.0 - smoothstep(0.1, 0.55, abs(u))) * (1.0 - gap);
   if (h < 0.0) { a = shape * (0.55 + 0.4 * rope); }
   a = clamp(a * (1.0 - abs(layer - 1.5) * 0.12), 0.0, 1.0);
 
   let n = normalize(vec3f(u * 0.9, 0.25 + (n2 - 0.5) * 0.8, 1.0));
   let lit = max(dot(n, sun), 0.0);
   var col = vec3f(0.9, 0.95, 0.98) * (sunCol * (0.075 + 0.17 * lit) * (0.55 + 0.75 * rope + 0.25 * n3) + skyAmb * (0.42 + 0.35 * n2));
+  // the heart of each clump catches the light, the water thinning beside a gap falls into blue shade
+  col *= mix(vec3f(0.7, 0.78, 0.86), vec3f(1.12), smoothstep(0.42, 0.62, lanes * 0.55 + packets * 0.45));
   // still glassy and green where it first slides over the lip
   let glassy = 1.0 - smoothstep(0.5, 7.0, h + (n1 - 0.5) * 6.0);
   col = mix(col, vec3f(0.12, 0.34, 0.3) * (sunCol * 0.2 + skyAmb) + vec3f(0.6) * sunCol * 0.12 * smoothstep(0.55, 0.75, n2), glassy * 0.75);
 
-  let V = normalize(cam - wp);
   col += sunCol * pow(max(dot(-V, sun), 0.0), 4.0) * 0.12 * (1.0 - shape * 0.5);
   if (bottleOutside(wp, clip)) { a = 0.0; }
   a *= smoothstep(1.5, 7.0, distance(cam, wp));
@@ -162,6 +191,19 @@ export function buildFalls(noise2D) {
         pos: [x0 + u * wide + Math.sin(h * 0.23 + off) * 0.7 + off * 0.05 * f * 4, FALLS.lipY - h, zs[i] + (1 - u * u) * 0.3],
         h: (h - from) * 0.8 + 3,
         layer: 2.6,
+      };
+    });
+  }
+
+  // mist blown off both edges, further on the downwind (east) side
+  for (const [dir, reach] of [[1, 17], [-1, 7]]) {
+    sheet(64, (f, u) => {
+      const h = f * (FALLS.lipY + 0.8);
+      const out = u * 0.5 + 0.5;
+      return {
+        pos: [FALLS.x + dir * (fallsHalfWidth(h) * 0.55 + out * reach), FALLS.lipY - h - out * 1.5, p.at(h) + 1.6 + out * 3.2],
+        h,
+        layer: 5,
       };
     });
   }

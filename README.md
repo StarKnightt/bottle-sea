@@ -133,7 +133,8 @@ surface folded and fades over a few seconds.
 ### Falls, cave light and the rainbow
 
 The waterfall is a stream and a few overlapping veils, with the pattern laid out in seconds since
-leaving the lip, so it stretches as it speeds up. A half-resolution pass marches the air: sunbeams
+leaving the lip, so it stretches as it speeds up. All the veils share the same gaps, so it parts into
+ribbons with wet rock showing between, and the wind pulls mist off its side. A half-resolution pass marches the air: sunbeams
 that read the shadow map, mist at the foot of the falls, and a rainbow where the geometry puts it,
 about 42 degrees from the point opposite the sun.
 
@@ -141,8 +142,8 @@ about 42 degrees from the point opposite the sun.
 
 ### Sky and light
 
-Cumulus clouds are ray-marched once at load into two sky domes, afternoon and golden, which the film
-blends between, so they cost nothing per frame and the water reflects exactly what is overhead. Sun,
+Cumulus clouds are ray-marched once at load into two sky domes, afternoon and sunset, which the film
+blends between (the evening one is lit from underneath), so they cost nothing per frame and the water reflects exactly what is overhead. Sun,
 sky, haze and exposure are one keyed track from clear afternoon through sunset to the morning in the
 room. The frame gets motion blur, bloom, ACES tone mapping, 4x MSAA and a little lens fringing and
 grain.
@@ -197,14 +198,14 @@ It was compared shot by shot with real photographs. These are the differences th
 - The air is flatter than in great drone footage. There is haze, mist at the falls and sunbeams, but
   no layers of cloud or sea fog between near and far.
 - In the cave and lagoon, rock in the middle distance can look smooth and stretched.
-- The waterfall falls as a steady sheet. Real ones pulse and break into lumps.
+- The waterfall is a few flat veils. Its ribbons and clumps convince from the front, less so from
+  close in at a side angle.
 - The village holds up from the drone's height. Up close the people are simple figures and the houses
   share a small set of shapes.
-- Clouds have soft, flat edges at some angles.
+- Clouds are baked once at load, so they never drift or change shape, and from some angles their
+  edges look flat.
 - The room is spare: a sill, a window, a curtain and a clock. The glass has fewer reflections than a
   real bottle.
-- In real time, spray close to the lens can smear into blocks on a fast pass. The film averages
-  several instants per frame, which hides it.
 
 ## The film
 

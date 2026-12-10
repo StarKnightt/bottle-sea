@@ -25,25 +25,35 @@ function hull(m, L, W, paint, stripe) {
     ];
   };
   const colors = [[0.28, 0.04, 0.025], paint, paint, stripe];
+  const planks = (points, color) => m.face(points, color, MAT.hull).lastUVs(points.map((p) => [p[0], p[1]]));
   for (let i = 0; i < N; i++) {
     const a = station(i), b = station(i + 1);
     for (let k = 0; k < 4; k++) {
-      m.face([a[k], b[k], b[k + 1], a[k + 1]], colors[k], MAT.paint);
+      planks([a[k], b[k], b[k + 1], a[k + 1]], colors[k]);
       const f = (p) => [p[0], p[1], -p[2]];
-      m.face([f(b[k]), f(a[k]), f(a[k + 1]), f(b[k + 1])], colors[k], MAT.paint);
+      planks([f(b[k]), f(a[k]), f(a[k + 1]), f(b[k + 1])], colors[k]);
     }
+    // the rubbing strake, bare timber where it has been scraped along the quay
+    for (const side of [1, -1]) m.rod([a[3][0], a[3][1], a[3][2] * side * 1.015], [b[3][0], b[3][1], b[3][2] * side * 1.015], 0.09, [0.16, 0.09, 0.045], MAT.wood);
     // deck and gunwale rail
     const da = [a[4][0], a[4][1] - 0.2, a[4][2] * 0.94], db = [b[4][0], b[4][1] - 0.2, b[4][2] * 0.94];
     m.face([da, db, [db[0], db[1], -db[2]], [da[0], da[1], -da[2]]], WOOD, MAT.wood);
     for (const side of [1, -1]) m.rod([a[4][0], a[4][1], a[4][2] * side], [b[4][0], b[4][1], b[4][2] * side], 0.11, WHITE, MAT.paint);
   }
   const s = station(0);
-  m.face([[s[4][0], s[4][1], -s[4][2]], [s[1][0], s[1][1], -s[1][2]], s[1], s[4]], paint, MAT.paint);
+  planks([[s[4][0], s[4][1], -s[4][2]], [s[1][0], s[1][1], -s[1][2]], s[1], s[4]], paint);
 }
 
 function fishingBoat(rand, paint, stripe, L = 8.5) {
   const m = new Mesher();
+  m.setWear(0.85, 2);
   hull(m, L, L * 0.34, paint, stripe);
+  // old tyres hung over the side as fenders
+  for (const [fx, side] of [[-0.24, 1], [0.04, 1], [-0.12, -1], [0.17, -1]]) {
+    const z = side * (L * 0.17 + 0.12), y = 0.16 + rand() * 0.16;
+    m.lathe(fx * L, z, [[0.08, y], [0.24, y + 0.07], [0.24, y + 0.2], [0.08, y + 0.27]], 9, [0.018, 0.018, 0.02], MAT.cloth);
+    m.rod([fx * L, y + 0.27, z], [fx * L, 0.75, z - side * 0.14], 0.03, [0.3, 0.24, 0.14], MAT.cloth);
+  }
   const cab = -L * 0.22;
   m.box(cab, 0.5, 0, L * 0.22, 1.45, L * 0.2, WHITE, MAT.paint);
   m.box(cab, 1.25, 0, L * 0.225, 0.5, L * 0.205, [0.04, 0.06, 0.08], MAT.glass, { top: false });
@@ -64,23 +74,51 @@ function fishingBoat(rand, paint, stripe, L = 8.5) {
   return m.build();
 }
 
+/** A sail as a curved surface: surface(across, up) -> point, with smooth normals and its own coordinates. */
+function sail(m, surface, color) {
+  const across = 12, up = 22;
+  const normal = (c, f) => {
+    const e = 0.01;
+    const at = (a, b) => new THREE.Vector3(...surface(Math.min(1, Math.max(0, a)), Math.min(0.995, Math.max(0, b))));
+    const dc = at(c + e, f).sub(at(c - e, f)), df = at(c, f + e).sub(at(c, f - e));
+    return dc.cross(df).normalize().toArray();
+  };
+  for (let i = 0; i < up; i++) {
+    for (let j = 0; j < across; j++) {
+      const uv = [[j / across, i / up], [(j + 1) / across, i / up], [(j + 1) / across, (i + 1) / up], [j / across, (i + 1) / up]];
+      m.face(uv.map(([c, f]) => surface(c, f)), color, MAT.sail, uv.map(([c, f]) => normal(c, f))).lastUVs(uv);
+    }
+  }
+}
+
 function sailboat() {
   const m = new Mesher();
+  m.setWear(0.6, 2);
   hull(m, 11, 3.1, WHITE, [0.04, 0.1, 0.3]);
   m.box(-0.6, 0.45, 0, 3.6, 0.75, 1.7, WHITE, MAT.paint);
   m.rod([0.8, 0.5, 0], [0.8, 14, 0], 0.17, [0.7, 0.7, 0.68], MAT.metal);
   m.rod([0.8, 2.0, 0], [-4.4, 2.0, 0.5], 0.12, [0.7, 0.7, 0.68], MAT.metal);
-  const cloth = [0.9, 0.86, 0.74];
-  const n = 8;
-  for (let i = 0; i < n; i++) {
-    const f0 = i / n, f1 = (i + 1) / n;
-    const main = (f) => [[0.75, 2.1 + f * 11.7, 0.02], [0.75 - 4.9 * (1 - f), 2.1 + f * 11.5, 0.5 * (1 - f) + Math.sin(f * Math.PI) * 0.5]];
-    const a = main(f0), b = main(f1);
-    m.face([a[0], a[1], b[1], b[0]], cloth, MAT.cloth);
-    const jib = (f) => [[5.4 - 4.4 * f, 1.3 + f * 10.6, 0], [1.0, 1.9 + f * 10.0, 0.7 * Math.sin(f * Math.PI)]];
-    const c = jib(f0), d = jib(f1);
-    m.face([c[1], c[0], d[0], d[1]], cloth, MAT.cloth);
-  }
+  const cloth = [0.86, 0.8, 0.66];
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  // mainsail: full of wind, the foot sagging off the boom, soft creases running from the mast
+  sail(m, (c, f) => {
+    const luff = [0.75, 2.15 + f * 11.65, 0.02];
+    const leech = [0.75 - 4.9 * (1 - f) - Math.sin(f * Math.PI) * 0.45, 2.15 + f * 11.5, 0.5 * (1 - f)];
+    const p = mix(luff, leech, c);
+    const full = Math.sin(Math.PI * c ** 0.82);
+    p[2] += full * (1 - f * 0.65) * 0.95 + Math.sin(f * 23 + c * 9) * 0.045 * full * (1 - c);
+    p[1] -= full * (1 - f) ** 5 * 0.34;
+    return p;
+  }, cloth);
+  sail(m, (c, f) => {
+    const stay = [5.4 - 4.4 * f, 1.3 + f * 10.6, 0];
+    const clew = [1.0 - 0.2 * (1 - f), 1.75 + f * 10.15, 0.55 * (1 - f)];
+    const p = mix(stay, clew, c);
+    const full = Math.sin(Math.PI * c ** 0.8);
+    p[2] += full * (1 - f * 0.7) * 0.8 + Math.sin(f * 19 - c * 7) * 0.035 * full;
+    p[1] -= full * (1 - f) ** 4 * 0.28;
+    return p;
+  }, cloth);
   m.rod([5.6, 1.4, 0], [0.8, 13.6, 0], 0.03, DARK, MAT.metal);
   m.rod([-5.4, 1.1, 0], [0.8, 14, 0], 0.03, DARK, MAT.metal);
   return m.build();

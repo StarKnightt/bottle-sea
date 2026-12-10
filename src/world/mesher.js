@@ -6,7 +6,7 @@ import { U } from '../core/uniforms.js';
 import { skyLib, shadowLib, skyWithClouds } from '../sky/lib.js';
 import { bottleLib } from '../reveal/shape.js';
 
-export const MAT = { plaster: 0, tile: 1, glass: 2, wood: 3, paint: 4, stone: 5, metal: 6, cloth: 7, lamp: 8, leaf: 9, cobble: 10, net: 11 };
+export const MAT = { plaster: 0, tile: 1, glass: 2, wood: 3, paint: 4, stone: 5, metal: 6, cloth: 7, lamp: 8, leaf: 9, cobble: 10, net: 11, hull: 12, sail: 13 };
 
 const V = (a) => (a.isVector3 ? a : new THREE.Vector3(...a));
 
@@ -65,6 +65,16 @@ export class Mesher {
     const vAxis = n.clone().cross(uAxis);
     const ids = p.map((q, i) => this.vertex(q, normals ? V(normals[i]) : n, color, mat, q.dot(uAxis), q.dot(vAxis)));
     for (let i = 1; i < ids.length - 1; i++) this.index.push(ids[0], ids[i], ids[i + 1]);
+    return this;
+  }
+
+  /** Replace the texture coordinates of the last face drawn (when a shader needs them to mean something). */
+  lastUVs(uvs) {
+    const start = this.uvs.length - uvs.length * 2;
+    uvs.forEach(([u, v], i) => {
+      this.uvs[start + i * 2] = u;
+      this.uvs[start + i * 2 + 1] = v;
+    });
     return this;
   }
 
@@ -243,6 +253,28 @@ fn builtShade(wp: vec3f, nrm: vec3f, tint: vec3f, kind: f32, uvv: vec2f, wear: v
     col = mix(col, vec3f(0.22, 0.09, 0.03), smoothstep(0.66, 0.8, n3.r * 0.55 + n2.g * 0.45) * age * 0.8);
     col *= 1.0 - smoothstep(0.55, 0.8, n4.a) * 0.18;
     rough = 1.0;
+  } else if (m == 12) {
+    // a working boat's planking (uv: along the hull, height above the waterline). Paint gone chalky in the sun,
+    // knocked through to the wood, rust weeping down from the fittings, weed and a salt tide-mark at the water
+    col *= 0.72 + 0.5 * n1.r;
+    col = mix(col, col * 0.62 + vec3f(0.16, 0.15, 0.13), smoothstep(0.45, 0.72, n4.g) * 0.75);
+    col = mix(col, vec3f(0.23, 0.15, 0.085) * (0.6 + n2.r), smoothstep(0.6, 0.69, n2.g * 0.55 + n1.a * 0.45) * 0.9 * near);
+    col = mix(col, vec3f(0.2, 0.075, 0.022), smoothstep(0.55, 0.74, n3.r) * 0.7);
+    let strake = 1.0 - smoothstep(0.02, 0.13, fract(uvv.y * 5.4 + (n4.r - 0.5) * 0.18));
+    col *= 1.0 - strake * 0.42 * near;
+    let level = uvv.y + (n2.r - 0.5) * 0.2 + (n1.r - 0.5) * 0.08;
+    col = mix(col, vec3f(0.52, 0.5, 0.41), smoothstep(0.17, 0.22, level) * (1.0 - smoothstep(0.24, 0.34, level)) * 0.65);
+    col *= 1.0 - (1.0 - smoothstep(0.2, 0.3, level)) * 0.42;
+    col = mix(col, vec3f(0.032, 0.052, 0.014) * (0.7 + n2.a), 1.0 - smoothstep(0.03, 0.16, level));
+    n = normalize(n - (T * grain.x + B * grain.y) * 0.7 * near + B * strake * 0.25 * near);
+  } else if (m == 13) {
+    // sailcloth (uv: across the sail, up it, both 0..1): stitched panels, a grubby foot, a patch
+    let panel = fract(uvv.y * 11.0 + uvv.x * 0.9);
+    col *= 0.9 + 0.16 * n2.r;
+    col *= 1.0 - (1.0 - smoothstep(0.0, 0.07, panel)) * 0.22;
+    col = mix(col, col * vec3f(0.78, 0.68, 0.5), (1.0 - smoothstep(0.02, 0.3, uvv.y + (n1.r - 0.5) * 0.25)) * 0.7);
+    col = mix(col, col * vec3f(0.82, 0.76, 0.66), smoothstep(0.56, 0.7, n4.r) * 0.6);
+    if (abs(uvv.x - 0.46) < 0.13 && abs(uvv.y - 0.33) < 0.036) { col *= vec3f(0.84, 0.8, 0.7); }
   } else if (m == 7) {
     col *= 0.82 + 0.3 * n2.r;
     n = normalize(n - (T * grain.x + B * grain.y) * 1.2);
@@ -290,11 +322,11 @@ fn builtShade(wp: vec3f, nrm: vec3f, tint: vec3f, kind: f32, uvv: vec2f, wear: v
     // the lamp itself, turning on as the sun sinks
     if (m == 8) { out += vec3f(3.4, 2.2, 0.9) * (0.25 + golden * 0.75); }
   }
-  if (m == 4 || m == 6) {
+  if (m == 4 || m == 6 || m == 12) {
     let F = 0.04 + 0.96 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
     out += sunCol * pow(max(dot(R, sun), 0.0), 55.0) * shadow * 0.45 + skyAmb * F * 0.45;
   }
-  if (m == 7 || m == 9) {
+  if (m == 7 || m == 9 || m == 13) {
     // cloth and leaves let the sun through
     out += col * sunCol * max(dot(-n, sun), 0.0) * 0.5 * shadow;
   }

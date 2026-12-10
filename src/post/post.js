@@ -87,10 +87,12 @@ fn finish(p: vec2f, res: vec2f, src: texture_2d<f32>, bloom: texture_2d<f32>, s:
   var uv = p / res;
   // water on the lens bends what is behind each drop
   var glint = 0.0;
+  var soft = 0.0;
   if (wet > 0.001) {
     let d = textureSampleLevel(drops, s, uv - vec2f(0.0, slide), 0.0);
     let m = d.a * wet;
-    uv -= (d.rg - 0.5) * 0.13 * smoothstep(0.0, 0.7, m);
+    soft = smoothstep(0.0, 0.55, m);
+    uv -= (d.rg - 0.5) * 0.055 * soft;
     glint = d.b * m;
   }
   let cc = uv - 0.5;
@@ -106,8 +108,17 @@ fn finish(p: vec2f, res: vec2f, src: texture_2d<f32>, bloom: texture_2d<f32>, s:
   let blur = (textureSampleLevel(src, s, uv + vec2f(t.x, 0.0), 0.0).rgb + textureSampleLevel(src, s, uv - vec2f(t.x, 0.0), 0.0).rgb
             + textureSampleLevel(src, s, uv + vec2f(0.0, t.y), 0.0).rgb + textureSampleLevel(src, s, uv - vec2f(0.0, t.y), 0.0).rgb) * 0.25;
   col = max(col + clamp(col - blur, vec3f(-0.2), vec3f(0.2)) * 0.3, vec3f(0.0));
+  if (soft > 0.001) {
+    // a drop sits far inside the focus distance, so what shows through it is blurred
+    var sum = col;
+    for (var i = 0; i < 8; i++) {
+      let a = f32(i) * 0.7854;
+      sum += textureSampleLevel(src, s, uv + vec2f(cos(a) * res.y / res.x, sin(a)) * 0.008, 0.0).rgb;
+    }
+    col = mix(col, sum / 9.0, soft);
+  }
   let glow = textureSampleLevel(bloom, s, uv, 0.0).rgb;
-  col += glow * 0.032 + vec3f(0.35) * glint;
+  col += glow * 0.032 + vec3f(0.22) * glint;
   col *= exposure * (1.0 - r2 * 0.3);
   col = aces(col * 1.55);
   // grade: a little more colour and contrast, warm light, cool shade
