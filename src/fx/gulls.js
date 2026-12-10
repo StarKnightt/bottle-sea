@@ -1,10 +1,11 @@
 // Herring gulls: flapping and gliding. Flocks wheel over the cliffs, village and lighthouse, and a few are
-// staged to cut close across the lens at moments in the flight.
+// staged to cross in front of the drone at moments in the flight. None is let near enough to fill the lens:
+// seen that close, a gull is just a white shape.
 import * as THREE from 'three/webgpu';
 import { wgslFn, attribute, varying, positionWorld, uniform } from 'three/tsl';
 import { U } from '../core/uniforms.js';
 import { rng } from '../core/math.js';
-import { SEA_SHIFT } from '../film/script.js';
+import { SEA_SHIFT, FILM_LENGTH } from '../film/script.js';
 import { homeBoat } from '../world/boats.js';
 import { cameraAt, placeCamera } from '../film/camera.js';
 import { bottleLib } from '../reveal/shape.js';
@@ -129,48 +130,112 @@ const FLOCKS = [
   [-205, 36, -60, 55, 14], [-250, 14, 10, 26, 7], [-520, 18, 150, 60, 10],
 ];
 
+/** A gull's wingspan in metres, and the most of the frame's width one may ever cover. */
+export const WINGSPAN = 1.68;
+export const WIDEST = 0.06;
+
+// the film camera sixty times a second, to measure every bird's path against
+function filmViews() {
+  const probe = new THREE.PerspectiveCamera();
+  return Array.from({ length: Math.round(FILM_LENGTH * 60) + 1 }, (_, i) => {
+    placeCamera(probe, cameraAt(i / 60));
+    return { matrix: probe.matrixWorldInverse.clone(), fy: 1 / Math.tan((probe.fov * Math.PI) / 360) };
+  });
+}
+
+const seen = new THREE.Vector3();
+/** The share of a 16:9 frame's width a gull at `p` covers, or 0 if no part of it is in the picture. */
+export function widthInFrame(p, view) {
+  seen.copy(p).applyMatrix4(view.matrix);
+  const half = WINGSPAN / 2, fx = view.fy * (9 / 16);
+  if (seen.z > half) return 0;
+  const depth = Math.max(-seen.z, 0.1);
+  if (Math.abs(seen.x) * fx > depth + half * fx || Math.abs(seen.y) * view.fy > depth + half * view.fy) return 0;
+  return (half * fx) / depth;
+}
+
+/**
+ * The first of a bird's possible paths that never brings it too close, in the seconds that path is on show
+ * (`span` gives them). Null if they all do.
+ */
+function keepClear(views, paths, span) {
+  const p = new THREE.Vector3();
+  for (const path of paths) {
+    const [from, to] = span(path);
+    let clear = true;
+    const last = Math.min(views.length - 1, Math.ceil(to * 60));
+    for (let i = Math.max(0, Math.floor(from * 60)); clear && i <= last; i++) {
+      clear = widthInFrame(path(i / 60, p), views[i]) < WIDEST * 0.92;
+    }
+    if (clear) return { path, span: [from, to] };
+  }
+  return null;
+}
+
 export function buildGulls() {
   const r = rng(77);
   const birds = [];
+  const views = filmViews();
+  const probe = new THREE.PerspectiveCamera(), at0 = new THREE.Vector3();
+  const showing = (path, time) => {
+    const view = views[Math.round(time * 60)];
+    return view !== undefined && widthInFrame(path(time, at0), view) > 0.004;
+  };
+  const add = (found, extra) => {
+    // a bird with no clear path anywhere is left out of the sky altogether
+    birds.push({ phase: r() * 20, path: found ? found.path : (time, out) => out.set(time, -500, 0), gone: !found, ...extra });
+  };
 
-  const probe = new THREE.PerspectiveCamera();
   for (const [t, right, up, ahead, vr, vu, va] of PASSES) {
     placeCamera(probe, cameraAt(t));
     const ex = new THREE.Vector3(1, 0, 0).applyQuaternion(probe.quaternion);
     const ey = new THREE.Vector3(0, 1, 0);
     const ez = new THREE.Vector3(0, 0, -1).applyQuaternion(probe.quaternion);
-    const at = probe.position.clone().addScaledVector(ex, right).addScaledVector(ey, up).addScaledVector(ez, ahead);
-    const vel = new THREE.Vector3().addScaledVector(ex, vr).addScaledVector(ey, vu).addScaledVector(ez, va);
-    birds.push({ phase: r() * 20, path: (time, out) => out.copy(at).addScaledVector(vel, time - t), window: [t - 2.5, t + 2.5] });
+    const eye = probe.position.clone();
+    // the same pass seen from further off: k times as far out, and then, if that is not enough, higher
+    const pass = (k, lift) => {
+      const at = eye.clone().addScaledVector(ex, right * k).addScaledVector(ey, up * k + lift).addScaledVector(ez, ahead * k);
+      const quick = Math.min(k, 2);
+      const vel = new THREE.Vector3().addScaledVector(ex, vr * quick).addScaledVector(ey, vu * quick).addScaledVector(ez, va * quick);
+      return (time, out) => out.copy(at).addScaledVector(vel, time - t);
+    };
+    const paths = [...Array.from({ length: 18 }, (_, i) => pass(1.15 ** i, 0)), ...[8, 16, 26, 40].map((lift) => pass(4, lift))];
+    // on show for five seconds, and longer if need be, so that it never winks in or out inside the frame
+    const found = keepClear(views, paths, (path) => {
+      let from = t - 2.5, to = t + 2.5;
+      while (from > t - 24 && showing(path, from)) from -= 0.1;
+      while (to < t + 24 && showing(path, to)) to += 0.1;
+      return [from, to];
+    });
+    add(found, { window: found ? found.span : [0, 0] });
   }
+
   for (const [cx, cy, cz, radius, count] of FLOCKS) {
     for (let i = 0; i < count; i++) {
       const rr = radius * (0.35 + r() * 0.75);
       const speed = ((7 + r() * 5) / rr) * (r() < 0.8 ? 1 : -1);
       const a0 = r() * Math.PI * 2, h = cy + (r() - 0.5) * 16, wob = r() * 9;
       const ox = (r() - 0.5) * radius * 0.7, oz = (r() - 0.5) * radius * 0.7;
-      birds.push({
-        phase: r() * 20,
-        path: (time, out) => {
-          const a = a0 + time * speed;
-          return out.set(cx + ox + Math.cos(a) * rr, h + Math.sin(time * 0.7 + wob) * 3, cz + oz + Math.sin(a) * rr * 0.8);
-        },
-      });
+      // round the same circle from another point on it, or round it higher up
+      const circle = ([lift, turn]) => (time, out) => {
+        const a = a0 + turn + time * speed;
+        return out.set(cx + ox + Math.cos(a) * rr, h + lift + Math.sin(time * 0.7 + wob) * 3, cz + oz + Math.sin(a) * rr * 0.8);
+      };
+      const paths = [[0, 0], [0, 3.1], [0, 1.6], [0, -1.6], [9, 0], [9, 3.1], [18, 0], [18, 3.1], [30, 0], [30, 3.1], [45, 0]].map(circle);
+      add(keepClear(views, paths, () => [0, FILM_LENGTH]));
     }
   }
 
   // the ones that follow the boat home, hoping
   for (let i = 0; i < 14; i++) {
     const a0 = r() * Math.PI * 2, speed = 0.9 + r() * 1.1, rr = 2 + r() * 5, h = 4 + r() * 9, back = 3 + r() * 16, off = (r() - 0.5) * 7;
-    birds.push({
-      phase: r() * 20,
-      boat: true,
-      path: (time, out) => {
-        const b = homeBoat(time), fx = Math.cos(b.heading), fz = -Math.sin(b.heading);
-        const a = a0 + time * speed;
-        return out.set(b.x - fx * back - fz * off + Math.cos(a) * rr, h + Math.sin(time * 1.3 + a0) * 1.2, b.z - fz * back + fx * off + Math.sin(a) * rr);
-      },
-    });
+    const follow = ([lift, behind]) => (time, out) => {
+      const b = homeBoat(time), fx = Math.cos(b.heading), fz = -Math.sin(b.heading);
+      const a = a0 + time * speed, aft = back + behind;
+      return out.set(b.x - fx * aft - fz * off + Math.cos(a) * rr, h + lift + Math.sin(time * 1.3 + a0) * 1.2, b.z - fz * aft + fx * off + Math.sin(a) * rr);
+    };
+    const paths = [[0, 0], [4, 0], [0, 8], [8, 0], [8, 10], [14, 0], [14, 14], [22, 0], [22, 20]].map(follow);
+    add(keepClear(views, paths, () => [62, FILM_LENGTH]), { boat: true });
   }
 
   const g = gullGeometry();
@@ -197,7 +262,7 @@ export function buildGulls() {
   const update = (filmTime, boatTime = filmTime) => {
     birds.forEach((b, i) => {
       const time = b.boat ? boatTime : filmTime;
-      const hidden = (b.window && (time < b.window[0] || time > b.window[1])) || (b.boat && time < 62);
+      const hidden = b.gone || (b.window && (time < b.window[0] || time > b.window[1])) || (b.boat && time < 62);
       b.path(time, p);
       b.path(time + 0.1, p2);
       fwd.subVectors(p2, p).normalize();

@@ -20,6 +20,7 @@ pnpm video      # re-renders the film (about 25 min; needs ffmpeg with NVENC)
 pnpm check      # screenshots measured against the reference photos
 pnpm perf       # frame times
 pnpm ui         # walks the page at desktop and phone sizes
+pnpm gulls      # checks that no gull ever comes close enough to fill the lens
 ```
 
 Press **Enter** to watch. Afterwards **WASD** or the arrows fly, drag looks around, and
@@ -35,8 +36,10 @@ After the film was reviewed frame by frame:
 - The room was rebuilt to look like a photograph: clock, window, curtain, sill and thick glass.
 - The evening clouds are streaked and layered instead of puffy.
 - The island tops are forest now, 7,600 trees.
-- A flat white shape above the village turned out to be a gull 2 m from the lens. It was moved back,
-  along with two others that did the same thing.
+- A flat white shape above the village turned out to be a gull 2 m from the lens. Now no gull anywhere
+  in the film covers more than 6% of the frame, and `pnpm gulls` checks it.
+- A white triangle that flashed in the corner just before the island appeared was the yacht's sail,
+  passing under the climbing camera. The yacht now sails further off.
 
 ## What differs from the brief
 
@@ -54,7 +57,8 @@ In order of how much each would close the gap to the target stills:
 
 1. **Thicker air.** Cloud layers and sea haze between near and far, and cloud shadows moving over the water.
 2. **More rushing past the lens** in the calm shots: the opening, the wide view of the waterfall, the lagoon.
-3. **Better gulls and people**, so they can come close to the camera without looking like cut-outs.
+3. **Better gulls and people.** A detailed gull could cut close across the lens again, which gave the
+   flight more speed.
 4. **Real shapes under the waterline** in the bottle: rocks and weed you can read when you look closely.
 5. **Rock close up.** Finer detail on the lagoon walls, where it can look stretched.
 6. **The waterfall as a real volume** of falling water, so it holds up from the side as well as the front.

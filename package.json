@@ -11,6 +11,7 @@
     "video": "node tools/record.mjs",
     "check": "node tools/check.mjs",
     "ui": "node tools/ui-check.mjs",
+    "gulls": "node tools/gull-check.mjs",
     "perf": "node tools/shot.mjs --t 2,12,19,25,31,44,52,56,70,73,77,79,82 --name bench --size 1920x1080 --bench"
   },
   "dependencies": {

@@ -159,7 +159,12 @@ export function buildBoats(material) {
   const runner = add(fishingBoat(rand, [0.84, 0.82, 0.76], [0.55, 0.05, 0.03], 9.6), (t) => ({
     x: -250 - 0.95 * 4.6 * (t - 57), z: 21 + 0.31 * 4.6 * (t - 57), heading: Math.atan2(-0.31, -0.95), calm: 0.4, phase: 0.4,
   }));
-  add(sailboat(), (t) => ({ x: -516 + 0.35 * 2.4 * (t - SEA_SHIFT - 33), z: 99 - 0.94 * 2.4 * (t - SEA_SHIFT - 33), heading: Math.atan2(0.94, 0.35), calm: 1, phase: 2.2, heel: 0.16 }));
+  // The yacht drops out of frame in the swell at 69.3 s. While nobody is looking it is moved well off, or the
+  // camera climbs back over its masthead and the sail flashes up in the corner. (Flying by hand runs from 200 s.)
+  add(sailboat(), (t) => {
+    const away = t > 71 && t < 200 ? 1 : 0;
+    return { x: -516 + 0.35 * 2.4 * (t - SEA_SHIFT - 33) - 150 * away, z: 99 - 0.94 * 2.4 * (t - SEA_SHIFT - 33) - 240 * away, heading: Math.atan2(0.94, 0.35), calm: 1, phase: 2.2, heel: 0.16 };
+  });
   const home = add(fishingBoat(rand, [0.05, 0.2, 0.38], [0.86, 0.82, 0.68], 9.2), (t) => ({ ...homeBoat(t), calm: 0.75, phase: 3.1 }));
 
   const wake = new THREE.Vector4();

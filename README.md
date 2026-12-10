@@ -222,7 +222,8 @@ It was compared shot by shot with real photographs. These are the differences th
 - The waterfall is a few flat veils. Its ribbons and clumps convince from the front, less so from
   close in at a side angle.
 - The village holds up from the drone's height. Up close the people are simple figures and the houses
-  share a small set of shapes. The gulls are simple too, and it shows when one passes close.
+  share a small set of shapes. The gulls are simple too, so they keep their distance: none ever
+  covers more than 6% of the frame.
 - Clouds are baked once at load, so they never drift or change shape.
 - In the bottle, the rock seen from the side below the waterline is soft and smeared if you look
   closely.
@@ -246,6 +247,7 @@ but an NVIDIA GPU. They were written for Windows. Install their browser once wit
 | `pnpm check` | Screenshots from fixed moments, measured and set beside reference photos, in `.world-check/`. The photos are not in the repository |
 | `pnpm perf` | Frame times at thirteen points in the film |
 | `pnpm ui` | Walks the page at desktop and phone sizes and fails on any error |
+| `pnpm gulls` | Follows every gull through the film and fails if one comes close enough to fill the lens. No GPU needed |
 | `pnpm video` | Renders the film. Needs ffmpeg with NVENC on the PATH |
 | `node tools/shot.mjs --t 11,55` | Quick screenshots at any film time |
 | `node tools/audio-check.mjs` | Renders the soundtrack and reports its loudness |
