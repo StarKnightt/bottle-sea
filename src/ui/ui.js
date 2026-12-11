@@ -15,6 +15,15 @@ export function createUI() {
   const poster = $('poster');
   const touch = matchMedia('(pointer: coarse)').matches;
   let current = 'loading';
+  // "click to steer with the mouse", until the visitor has done it once
+  const SEEN = 'bottle-sea:mouse-lock';
+  let tip = !touch && 'requestPointerLock' in Element.prototype;
+  try { tip &&= !localStorage.getItem(SEEN); } catch {}
+  document.addEventListener('pointerlockchange', () => {
+    if (!document.pointerLockElement) return;
+    tip = false;
+    try { localStorage.setItem(SEEN, '1'); } catch {}
+  });
 
   const ui = {
     get screen() { return current; },
@@ -39,8 +48,9 @@ export function createUI() {
       $('clock').textContent = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
     },
     idle(yes) { $('film').classList.toggle('idle', yes); },
-    /** Free flight: are we at the windowsill, and has the pilot touched anything yet? */
-    flying(atWindow, moved) {
+    /** Free flight: are we at the windowsill, has the pilot touched anything yet, and are the controls live? */
+    flying(atWindow, moved, live) {
+      $('locktip').hidden = !tip || !live;
       $('pull').textContent = atWindow ? 'dive back in' : 'pull back to the windowsill';
       const hint = atWindow
         ? 'the whole sea was in the bottle. dive back in and fly it yourself.'

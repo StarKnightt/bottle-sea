@@ -8,6 +8,7 @@ const sdf = (x, y, z) => islandSDF(x, y, z, column(x, z));
 
 export class FreeFlight {
   constructor(surface) {
+    this.surface = surface;
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
     this.yaw = 0;
@@ -23,6 +24,8 @@ export class FreeFlight {
     this.lookAt([262, 13, 178], [168, 17, 62]);
 
     addEventListener('keydown', (e) => {
+      // browsers release a locked mouse on Esc by themselves; this covers any that leave it to the page
+      if (e.code === 'Escape' && document.pointerLockElement === surface) document.exitPointerLock();
       if (!this.enabled || e.target.closest?.('button, a')) return;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       this.keys.add(e.code);
@@ -31,11 +34,32 @@ export class FreeFlight {
     addEventListener('blur', () => this.release());
 
     const pointers = new Map();
+    // A mouse click locks the pointer, so it can steer for ever without running into the edge of the screen. Esc,
+    // which the browser handles itself, gives it back. Fingers and pens never lock.
+    const locked = () => document.pointerLockElement === surface;
+    let press = null; // where the left mouse button went down
     surface.addEventListener('pointerdown', (e) => {
-      if (!this.enabled) return;
+      if (!this.enabled || locked()) return;
+      press = e.pointerType === 'mouse' && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
       const move = e.pointerType === 'touch' && e.clientX < innerWidth * 0.45;
       pointers.set(e.pointerId, { move, x: e.clientX, y: e.clientY });
       surface.setPointerCapture(e.pointerId);
+    });
+    surface.addEventListener('click', (e) => {
+      const from = press;
+      press = null;
+      // letting go after a drag is a click too, but that was someone looking around
+      if (!from || !this.enabled || locked() || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 6) return;
+      // browsers refuse if asked again straight after Esc; the next click gets it
+      surface.requestPointerLock?.()?.catch(() => {});
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!this.enabled || !locked()) return;
+      const dx = e.movementX * 0.0024;
+      this.yaw += dx;
+      this.pitch = clamp(this.pitch + e.movementY * 0.0022, -1.35, 1.35);
+      this.turn += dx;
+      this.moved = true;
     });
     surface.addEventListener('pointermove', (e) => {
       const p = pointers.get(e.pointerId);
@@ -68,6 +92,7 @@ export class FreeFlight {
   release() {
     this.keys.clear();
     this.stick.x = this.stick.y = this.lift = 0;
+    if (document.pointerLockElement === this.surface) document.exitPointerLock();
   }
 
   lookAt(from, to) {

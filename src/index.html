@@ -50,6 +50,7 @@
   #free { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 12px; padding: 0 16px max(18px, calc(env(safe-area-inset-bottom) + 8px)); }
   #hint { margin: 0; text-align: center; transition: opacity .6s; max-width: 620px; }
   #hint.gone { opacity: 0; }
+  #locktip { margin: 0; padding: 6px 14px; font-size: 13px; border-radius: 999px; background: rgba(12, 30, 38, .46); border: 1px solid rgba(255, 255, 255, .28); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
   #lift { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 176px); display: none; flex-direction: column; gap: 10px; }
   @media (orientation: landscape) { #lift { bottom: calc(env(safe-area-inset-bottom) + 86px); } }
   #lift button { width: 52px; min-height: 52px; padding: 0; touch-action: none; }
@@ -90,6 +91,7 @@
 </div>
 
 <div id="free" class="screen shade" hidden>
+  <p id="locktip" hidden>click to steer with the mouse</p>
   <p id="hint"></p>
   <div class="row">
     <button id="pull" class="primary">pull back to the windowsill</button>

@@ -182,7 +182,7 @@ export function runPlayer({ ui, canvas, camera, draw, renderFilm }) {
       });
       before = pose;
       ears.update(pose, dt, out);
-      ui.flying(outTarget > 0.5, flight.moved);
+      ui.flying(outTarget > 0.5, flight.moved, flight.enabled);
     }
     requestAnimationFrame(loop);
   };
