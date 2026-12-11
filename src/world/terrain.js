@@ -22,10 +22,15 @@ export async function buildTerrain(pool, deps, progress = () => {}) {
     }
   }
   let done = 0, triangles = 0;
-  await Promise.all(jobs.map(async (job) => {
+  const meshes = await Promise.all(jobs.map(async (job) => {
     const { mesh } = await pool.run(job);
     progress(++done / jobs.length);
-    if (!mesh) return;
+    return mesh;
+  }));
+  // Assembled in job order, not the order the workers happened to finish. Plants are scattered by walking this
+  // list, so any other order moves every bush on each load.
+  for (const mesh of meshes) {
+    if (!mesh) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(mesh.position, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(mesh.normal, 3));
@@ -38,7 +43,7 @@ export async function buildTerrain(pool, deps, progress = () => {}) {
     m.matrixAutoUpdate = false;
     group.add(m);
     geometries.push(g);
-  }));
+  }
 
   const boulders = makeBoulders(material);
   for (const b of boulders) group.add(b);
