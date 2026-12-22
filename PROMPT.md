@@ -1,3 +1,5 @@
+Before you start: install the skill this prompt uses with `npx -y skills add StarKnightt/world-taste -y`, then read its SKILL.md and follow it.
+
 ﻿first, reply with just your reasoning effort number, nothing else. then do the task below.
 
 build "bottle sea": a world you fly through in the browser with three.js, that looks like real drone footage, and ends with a reveal: the whole ocean was inside a glass bottle on a windowsill.
@@ -24,7 +26,7 @@ the play (the page, not only the film):
 github repo name: StarKnightt/bottle-sea
 rules:
 - everything procedural or code-made. no downloaded models, textures or audio unless free with a clear license.
-- use my world-taste skill fully (F:\world-taste\skills\world-taste, also github.com/StarKnightt/world-taste): read SKILL.md and its references first, pick the closest art direction, plan the camera shots, then pull 10-20 real reference photos in total with refs.mjs (about 4-5 per shot: drone over turquoise sea and cliffs, lighthouse and fishing village at golden hour, low over waves at sunset, ship/sea in a bottle on a windowsill), look at every one and keep only true matches. after every big change run world-check against those photos and go through the slop list. don't ship anything that hasn't passed the check against the real photos.
+- use my world-taste skill fully (github.com/StarKnightt/world-taste): read SKILL.md and its references first, pick the closest art direction, plan the camera shots, then pull 10-20 real reference photos in total with refs.mjs (about 4-5 per shot: drone over turquoise sea and cliffs, lighthouse and fishing village at golden hour, low over waves at sunset, ship/sea in a bottle on a windowsill), look at every one and keep only true matches. after every big change run world-check against those photos and go through the slop list. don't ship anything that hasn't passed the check against the real photos.
 - also use the installed skills that fit: threejs-spectral-ocean, threejs-water-optics, threejs-volumetric-clouds, threejs-atmosphere-aerial-perspective, threejs-exposure-color-grading, threejs-camera-direction.
 - the page runs at 60fps on an rtx 4060 and works on phone. the film recording can use heavier settings than real time (more samples, higher-res water and shadows, motion blur), since it is rendered frame by frame.
 - the first frame must already be beautiful.
