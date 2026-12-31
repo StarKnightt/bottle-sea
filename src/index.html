@@ -156,5 +156,34 @@
   }, 3000);
 })();
 </script>
+<!-- credits-line: who made it and where the code is. Only on the start screen and in the pause menu, never while playing or recording -->
+<style>
+#credits-line { position: fixed; right: 24px; bottom: 18px; font: 500 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; text-shadow: 0 1px 12px rgba(0, 20, 30, .65), 0 1px 2px rgba(0, 20, 30, .5); z-index: 2147483000; display: flex; gap: 20px; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
+#credits-line.on { opacity: .9; visibility: visible; transition: opacity .4s; }
+#credits-line a { color: inherit; text-decoration: none; padding: 6px 0 3px; border-bottom: 1px solid transparent; cursor: pointer; pointer-events: auto; }
+#credits-line a:hover, #credits-line a:focus-visible { border-color: currentColor; outline: 0; }
+/* the stopped film has its bar along the bottom edge */
+body:has(#film:not([hidden])) #credits-line { bottom: 72px; }
+@media (max-width: 760px) { #credits-line { right: auto; left: 50%; transform: translateX(-50%); bottom: 10px; } }
+</style>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  if (q.get("hud") === "0" || q.has("record") || q.has("nostar")) return;
+  var by = function (id) { return document.getElementById(id); };
+  // true while nothing runs: loading, the start screen, or the film is stopped (its button says "play" then)
+  function calm() { return !by("loading").hidden || !by("start").hidden || (!by("film").hidden && by("pause").getAttribute("aria-label") === "play"); }
+  var el = document.createElement("div"); el.id = "credits-line";
+  [["made by prasenx", "https://x.com/prasenx"], ["code on github", "https://github.com/StarKnightt/bottle-sea"]].forEach(function (l) {
+    var a = document.createElement("a"); a.textContent = l[0]; a.href = l[1]; a.target = "_blank"; a.rel = "noopener"; el.appendChild(a);
+  });
+  // a click (or Enter) on the links stays with them: caught at the window, before the game hears it
+  ["pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click", "keydown", "keyup"].forEach(function (t) {
+    window.addEventListener(t, function (e) { if (!el.contains(e.target) || (e.key && e.key !== "Enter")) return; e.stopImmediatePropagation(); if (t === "click") e.target.blur(); }, true);
+  });
+  document.body.appendChild(el);
+  setInterval(function () { el.classList.toggle("on", !!calm()); }, 150);
+})();
+</script>
 </body>
 </html>
